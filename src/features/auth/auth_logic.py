@@ -7,14 +7,9 @@ from typing import Protocol
 from urllib.parse import urlencode
 
 from app_config import (
-    APP_ID,
-    AUTH_DOMAIN,
     BREAKPOINT_TABLET,
     FIREBASE_API_KEY,
-    MESSAGING_SENDER_ID,
-    MEASUREMENT_ID,
-    PROJECT_ID,
-    STORAGE_BUCKET,
+    firebase_web_config,
 )
 from firebase_rest import FirebaseRestError
 from docura_api import DocuraApiClient
@@ -213,16 +208,7 @@ class FirebaseGoogleAuthClient:
 
     async def sign_in(self) -> dict:
         module = await self._load_module()
-        config = {
-            "apiKey": FIREBASE_API_KEY,
-            "authDomain": AUTH_DOMAIN,
-            "projectId": PROJECT_ID,
-            "storageBucket": STORAGE_BUCKET,
-            "messagingSenderId": MESSAGING_SENDER_ID,
-            "appId": APP_ID,
-            "measurementId": MEASUREMENT_ID,
-        }
-        config = {key: value for key, value in config.items() if value}
+        config = firebase_web_config()
         result = await module.signInWithGoogle(
             self._to_js(config, dict_converter=self._object_from_entries)
         )

@@ -14,9 +14,13 @@ from api import (
     _only_fields,
     _remove_items,
     _reservation_quantities,
+    _register_fcm_token,
     _resolve_private_route,
+    _route_notification,
     _sync_firebase_storage_role,
     _timestamp,
+    _unregister_fcm_token,
+    _notification_tokens,
     _validate_item_type,
     _validate_pickup_spot,
     handle_request,
@@ -111,6 +115,107 @@ def test_preflight_allows_new_firebase_hosting_domain():
 
     assert response.status_code == 204
     assert response.headers["Access-Control-Allow-Origin"] == origin
+
+
+def test_fcm_token_routes_require_an_authenticated_http_method():
+    assert (
+        _resolve_private_route("/api/v1/notifications/token", "POST")
+        == "fcm_token_register"
+    )
+    assert (
+        _resolve_private_route("/api/v1/notifications/token", "DELETE")
+        == "fcm_token_unregister"
+    )
+    assert (
+        _resolve_private_route("/api/v1/notifications/token", "GET")
+        == "method_not_allowed"
+    )
+
+
+def test_fcm_token_registration_binds_token_to_verified_firebase_uid():
+    class RecordingConnection:
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+    connection = RecordingConnection()
+    result = _register_fcm_token(
+        connection,
+        {"uid": "firebase-user-1"},
+        {"token": "fcm-registration-token"},
+    )
+
+    assert result == {"registered": True}
+    assert "ON CONFLICT (token) DO UPDATE" in connection.query
+    assert connection.params == ("fcm-registration-token", "firebase-user-1")
+
+
+def test_fcm_token_unregistration_only_removes_callers_token():
+    class RecordingConnection:
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+    connection = RecordingConnection()
+    result = _unregister_fcm_token(
+        connection,
+        {"uid": "firebase-user-1"},
+        {"token": "fcm-registration-token"},
+    )
+
+    assert result == {"registered": False}
+    assert "token = %s AND auth_uid = %s" in connection.query
+    assert connection.params == ("fcm-registration-token", "firebase-user-1")
+
+
+def test_fcm_registration_rejects_whitespace_in_tokens():
+    with pytest.raises(ApiError, match="token de notificação"):
+        _register_fcm_token(
+            connection=None,
+            claims={"uid": "firebase-user-1"},
+            payload={"token": "not a token"},
+        )
+
+
+def test_notifications_route_only_sends_requested_business_events():
+    assert _route_notification("reservation_create", {})["audience"] == "DONO"
+    assert _route_notification(
+        "reservation_cancel:reservation-id",
+        {"reservation": {"id": "reservation-id", "cancelled_by": "CLIENTE"}},
+    ) is None
+    assert _route_notification(
+        "reservation_cancel:reservation-id",
+        {"reservation": {"id": "reservation-id", "cancelled_by": "DONO"}},
+    )["event"] == "reservation_cancelled"
+    assert _route_notification(
+        "admin_pickup_spot_delete:spot-id",
+        {},
+        {"reservation_ids": ["reservation-id"]},
+    )["reservation_ids"] == ["reservation-id"]
+
+
+def test_pickup_spot_removal_targets_only_affected_customers():
+    class RecordingConnection:
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+            return self
+
+        def fetchall(self):
+            return [{"token": "customer-token"}]
+
+    connection = RecordingConnection()
+    tokens = _notification_tokens(
+        connection,
+        {
+            "event": "reservation_cancelled",
+            "reservation_ids": ["reservation-id"],
+        },
+    )
+
+    assert tokens == ["customer-token"]
+    assert "SELECT DISTINCT t.token" in connection.query
+    assert connection.params == (["reservation-id"],)
 
 
 def test_timestamp_requires_timezone():

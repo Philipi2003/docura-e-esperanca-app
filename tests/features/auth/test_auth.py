@@ -249,6 +249,28 @@ def test_authenticated_account_button_offers_logout():
     assert logout_calls == [True]
 
 
+def test_account_button_can_toggle_browser_notifications():
+    controller = AuthController()
+    controller.set_user("Maria")
+    account_button = AccountButtonView(
+        controller,
+        on_login=lambda: None,
+        on_logout=lambda: None,
+        on_enable_notifications=lambda: None,
+        on_disable_notifications=lambda: None,
+        notifications_available=True,
+    )
+
+    menu = account_button.button.content
+    assert menu.items[0].content == "Ativar notificações"
+
+    account_button.set_notifications_enabled(True)
+
+    assert account_button.button.content.items[0].content == (
+        "Desativar notificações"
+    )
+
+
 def test_reopening_auth_view_after_registration_starts_at_login():
     controller = AuthController()
     controller.show_registration()

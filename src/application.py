@@ -3,6 +3,10 @@ import flet as ft
 from app_config import INK, MUTED, configure_page
 from features.auth.auth_logic import AuthController, FirebaseAuthError
 from features.auth.auth_view import AuthView
+from features.notifications.notifications_logic import (
+    NotificationController,
+    NotificationError,
+)
 from features.catalog.catalog_logic import CatalogController
 from features.catalog.catalog_view import CatalogView
 from features.inventory.production_view import ProductionFormView
@@ -19,6 +23,10 @@ from features.reservations.reservation_view import ReservationView
 from firebase_rest import FirebaseRestError
 
 
+def _supports_browser_notifications(page: ft.Page) -> bool:
+    return bool(page.web)
+
+
 class DocuraEsperancaApplication:
     def __init__(self, page: ft.Page):
         self.page = page
@@ -26,6 +34,10 @@ class DocuraEsperancaApplication:
         self.auth_session_storage = ft.SharedPreferences()
         self.auth_controller = AuthController(
             session_storage=self.auth_session_storage
+        )
+        self.notification_controller = NotificationController(
+            session_storage=self.auth_session_storage,
+            on_message=self._on_foreground_notification,
         )
         self.catalog_controller = CatalogController()
         self.reservation_controller = ReservationController()
@@ -40,6 +52,9 @@ class DocuraEsperancaApplication:
             on_auth_changed=self.refresh_owner_access,
             on_mobile_open=self.hide_catalog,
             on_mobile_close=self.show_catalog,
+            on_enable_notifications=self.enable_notifications,
+            on_disable_notifications=self.disable_notifications,
+            notifications_available=_supports_browser_notifications(page),
         )
         self.pickup_spot_form_view = PickupSpotFormView(
             page=page,
@@ -110,6 +125,7 @@ class DocuraEsperancaApplication:
         )
         if restored_session:
             self.auth_view.refresh_account_button()
+            await self.restore_notifications()
 
         await self.load_database_item_types()
         await self.load_database_pickup_spots()
@@ -150,6 +166,68 @@ class DocuraEsperancaApplication:
             )
             self.page.run_task(self.load_database_item_types)
             self.page.run_task(self.load_database_pickup_spots)
+            if (
+                _supports_browser_notifications(self.page)
+                and self.auth_controller.is_authenticated
+            ):
+                self.page.run_task(self.restore_notifications)
+
+    async def restore_notifications(self) -> None:
+        user_id = self.auth_controller.user_id
+        id_token = self.auth_controller.id_token
+        if not _supports_browser_notifications(self.page) or not user_id or not id_token:
+            self.auth_view.set_notifications_enabled(False)
+            return
+        try:
+            await self.notification_controller.restore_for_user(
+                user_id, id_token
+            )
+        except (FirebaseRestError, NotificationError) as exc:
+            self.show_notice(f"Não foi possível restaurar as notificações: {exc}")
+        self.auth_view.set_notifications_enabled(
+            self.notification_controller.enabled
+        )
+
+    async def enable_notifications(self, _=None) -> None:
+        user_id = self.auth_controller.user_id
+        id_token = self.auth_controller.id_token
+        if not user_id or not id_token:
+            self.show_message("Entre na sua conta para ativar notificações.")
+            return
+        try:
+            await self.notification_controller.enable(user_id, id_token)
+        except (FirebaseRestError, NotificationError) as exc:
+            self.show_message(str(exc))
+            return
+        self.auth_view.set_notifications_enabled(True)
+        self.show_notice("Notificações ativadas neste navegador.")
+
+    async def disable_notifications(
+        self, _=None, *, preserve_preference: bool = False
+    ) -> None:
+        user_id = self.auth_controller.user_id
+        id_token = self.auth_controller.id_token
+        if user_id and id_token:
+            try:
+                await self.notification_controller.disable(
+                    user_id,
+                    id_token,
+                    preserve_preference=preserve_preference,
+                )
+            except FirebaseRestError as exc:
+                raise NotificationError(
+                    f"Não foi possível desativar as notificações: {exc}"
+                ) from exc
+        self.auth_view.set_notifications_enabled(False)
+        if not preserve_preference:
+            self.show_notice("Notificações desativadas neste navegador.")
+
+    def _on_foreground_notification(self, title: str, body: str) -> None:
+        message = f"{title}: {body}" if body else title
+        self.page.run_task(self._show_foreground_notification, message)
+
+    async def _show_foreground_notification(self, message: str) -> None:
+        self.show_notice(message)
 
     async def load_database_item_types(self) -> None:
         try:

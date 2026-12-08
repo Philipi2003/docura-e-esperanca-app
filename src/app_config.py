@@ -19,6 +19,8 @@ FIREBASE_CONFIG_ALIASES = {
     "messagingSenderId": "MESSAGING_SENDER_ID",
     "appId": "APP_ID",
     "measurementId": "MEASUREMENT_ID",
+    "FCM_VAPID_KEY": "FCM_VAPID_KEY",
+    "VAPID_KEY": "FCM_VAPID_KEY",
     "MAPHI_FIREBASE_API_KEY": "FIREBASE_API_KEY",
     "MAPHI_AUTH_DOMAIN": "AUTH_DOMAIN",
     "MAPHI_PROJECT_ID": "PROJECT_ID",
@@ -89,6 +91,20 @@ STORAGE_BUCKET = os.getenv("STORAGE_BUCKET") or ""
 MESSAGING_SENDER_ID = os.getenv("MESSAGING_SENDER_ID") or ""
 APP_ID = os.getenv("APP_ID") or ""
 MEASUREMENT_ID = os.getenv("MEASUREMENT_ID") or ""
+FCM_VAPID_KEY = os.getenv("FCM_VAPID_KEY") or ""
+
+
+def firebase_web_config() -> dict[str, str]:
+    config = {
+        "apiKey": FIREBASE_API_KEY,
+        "authDomain": AUTH_DOMAIN,
+        "projectId": PROJECT_ID,
+        "storageBucket": STORAGE_BUCKET,
+        "messagingSenderId": MESSAGING_SENDER_ID,
+        "appId": APP_ID,
+        "measurementId": MEASUREMENT_ID,
+    }
+    return {key: value for key, value in config.items() if value}
 
 
 def configure_page(page: ft.Page) -> None:
