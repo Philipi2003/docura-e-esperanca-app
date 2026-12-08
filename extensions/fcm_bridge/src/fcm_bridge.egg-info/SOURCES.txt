@@ -6,6 +6,7 @@ src/fcm_bridge.egg-info/SOURCES.txt
 src/fcm_bridge.egg-info/dependency_links.txt
 src/fcm_bridge.egg-info/requires.txt
 src/fcm_bridge.egg-info/top_level.txt
+src/flutter/fcm_bridge/pubspec.lock
 src/flutter/fcm_bridge/pubspec.yaml
 src/flutter/fcm_bridge/lib/fcm_bridge.dart
 src/flutter/fcm_bridge/lib/src/extension.dart
