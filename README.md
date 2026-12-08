@@ -203,7 +203,7 @@ Firebase Storage, enquanto dados transacionais passam pela Cloud Function para
 o PostgreSQL do Supabase.
 
 O build web usa o caminho relativo `/api/v1/catalog`, encaminhado pelo Firebase
-Hosting à Cloud Function. O modo desktop usa `https://maphivendas.web.app` por
+Hosting à Cloud Function. O modo desktop usa `https://docura-e-esperanca-app.web.app` por
 padrão; para apontá-lo a outro ambiente, defina `MAPHI_API_URL` com a URL base da API.
 
 ## API e Supabase

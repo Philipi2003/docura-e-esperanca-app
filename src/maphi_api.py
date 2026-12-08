@@ -10,7 +10,7 @@ import urllib.request
 from firebase_rest import FirebaseRestError
 
 
-DEFAULT_API_URL = "https://maphivendas.web.app"
+DEFAULT_API_URL = "https://docura-e-esperanca-app.web.app"
 API_PREFIX = "/api/v1"
 
 

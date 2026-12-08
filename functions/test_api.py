@@ -102,6 +102,17 @@ def test_preflight_allows_configured_frontend_origin():
     assert response.headers["Access-Control-Allow-Origin"] == origin
 
 
+def test_preflight_allows_new_firebase_hosting_domain():
+    origin = "https://docura-e-esperanca-app.web.app"
+    response = handle_request(
+        FakeRequest("/api/v1/catalog", method="OPTIONS", headers={"Origin": origin}),
+        connection_factory=lambda: pytest.fail("preflight must not connect to Postgres"),
+    )
+
+    assert response.status_code == 204
+    assert response.headers["Access-Control-Allow-Origin"] == origin
+
+
 def test_timestamp_requires_timezone():
     with pytest.raises(ApiError, match="fuso horário"):
         _timestamp("2026-11-17T17:00:00", "window_start")

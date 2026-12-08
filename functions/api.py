@@ -22,8 +22,8 @@ REGION = "southamerica-east1"
 API_PREFIX = "/api/v1"
 MAX_STOCK_BATCH_UNITS = 500
 ALLOWED_ORIGINS = {
-    "https://maphivendas.web.app",
-    "https://maphivendas.firebaseapp.com",
+    "https://docura-e-esperanca-app.web.app",
+    "https://docura-e-esperanca-app.firebaseapp.com",
     "http://localhost:5000",
     "http://127.0.0.1:5000",
     "http://localhost:8550",
