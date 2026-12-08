@@ -56,7 +56,7 @@ class CatalogController:
             id_token=id_token,
         )
 
-        colors = ("#F0E2D6", "#F4E9D5", "#F3E4E6", "#E9EEDC", "#F2E6D5")
+        colors = ("#F3E7DA", "#D9A69B", "#FAF7F3")
         cakes = []
         seen_ids = set()
 
@@ -264,7 +264,7 @@ class CatalogController:
         )
         item_type_id = str(row["id"])
 
-        colors = ("#F0E2D6", "#F4E9D5", "#F3E4E6", "#E9EEDC", "#F2E6D5")
+        colors = ("#F3E7DA", "#D9A69B", "#FAF7F3")
         cake = Cake(
             id=item_type_id,
             name=normalized_name,

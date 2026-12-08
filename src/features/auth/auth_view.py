@@ -160,8 +160,8 @@ class AuthView:
                                         size=20,
                                     ),
                                     ft.Text(
-                                        "Doçura",
-                                        size=20,
+                                        "Doçura de Esperança",
+                                        size=18,
                                         weight=ft.FontWeight.BOLD,
                                         color=INK,
                                     ),
