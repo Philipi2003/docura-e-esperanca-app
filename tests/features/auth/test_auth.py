@@ -15,6 +15,7 @@ from features.auth.auth_view import AuthView
 from features.catalog.catalog_logic import CatalogController
 from features.catalog.catalog_view import CatalogView
 from features.pickup_spots.pickup_spots_logic import PickupSpotController
+from fcm_bridge import FcmBridge
 
 
 @pytest.mark.asyncio
@@ -262,13 +263,15 @@ def test_account_button_can_toggle_browser_notifications():
     )
 
     menu = account_button.button.content
-    assert menu.items[0].content == "Ativar notificações"
+    bridge = menu.items[0].content
+    assert isinstance(bridge, FcmBridge)
+    assert bridge.enabled is False
+    assert bridge.on_token is not None
+    assert bridge.on_disable is not None
 
     account_button.set_notifications_enabled(True)
 
-    assert account_button.button.content.items[0].content == (
-        "Desativar notificações"
-    )
+    assert account_button.button.content.items[0].content.enabled is True
 
 
 def test_reopening_auth_view_after_registration_starts_at_login():

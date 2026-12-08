@@ -1,7 +1,10 @@
+import json
+
 import flet as ft
 
-from app_config import ACCENT, SURFACE
+from app_config import ACCENT, FCM_VAPID_KEY, SURFACE, firebase_web_config
 from features.auth.auth_logic import AuthController
+from fcm_bridge import FcmBridge
 
 
 class AccountButtonView:
@@ -21,11 +24,18 @@ class AccountButtonView:
         self.on_disable_notifications = on_disable_notifications
         self.notifications_available = notifications_available
         self.notifications_enabled = False
+        self.notification_bridge = FcmBridge(
+            firebase_config=json.dumps(firebase_web_config()),
+            vapid_key=FCM_VAPID_KEY,
+            on_token=self.on_enable_notifications,
+            on_disable=self.on_disable_notifications,
+        )
         self.button = ft.Container()
         self.refresh()
 
     def set_notifications_enabled(self, enabled: bool) -> None:
         self.notifications_enabled = enabled
+        self.notification_bridge.enabled = enabled
         self.refresh()
 
     def refresh(self) -> None:
@@ -43,22 +53,12 @@ class AccountButtonView:
             )
             items = []
             if self.notifications_available:
-                if self.notifications_enabled:
-                    items.append(
-                        ft.PopupMenuItem(
-                            content="Desativar notificações",
-                            icon=ft.Icons.NOTIFICATIONS_OFF_OUTLINED,
-                            on_click=self.on_disable_notifications,
-                        )
+                items.append(
+                    ft.PopupMenuItem(
+                        content=self.notification_bridge,
+                        on_click=lambda _: None,
                     )
-                else:
-                    items.append(
-                        ft.PopupMenuItem(
-                            content="Ativar notificações",
-                            icon=ft.Icons.NOTIFICATIONS_ACTIVE_OUTLINED,
-                            on_click=self.on_enable_notifications,
-                        )
-                    )
+                )
             items.append(
                 ft.PopupMenuItem(
                     content="Sair",

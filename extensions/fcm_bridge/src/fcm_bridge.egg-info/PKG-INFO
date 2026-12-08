@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: fcm-bridge
+Version: 0.1.0
+Summary: Firebase Cloud Messaging control for Flet Web
+Requires-Python: >=3.10
+Requires-Dist: flet>=1.1.2

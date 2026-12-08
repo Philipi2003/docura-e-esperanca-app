@@ -8,6 +8,8 @@ authors = [
     { name = "Doçura de Esperança" }
 ]
 dependencies = [
+    # flet build resolves this path from build/flutter, two levels below the repo.
+    "fcm-bridge @ file:../../extensions/fcm_bridge",
     "flet>=1.1.2",
     "tzdata>=2024.2",
 ]
@@ -25,7 +27,7 @@ dev = [
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "extensions/fcm_bridge/src"]
 
 [tool.flet]
 org = "com.docuraesperanca"

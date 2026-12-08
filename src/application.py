@@ -1,6 +1,14 @@
+import json
+
 import flet as ft
 
-from app_config import INK, MUTED, configure_page
+from app_config import (
+    FCM_VAPID_KEY,
+    INK,
+    MUTED,
+    configure_page,
+    firebase_web_config,
+)
 from features.auth.auth_logic import AuthController, FirebaseAuthError
 from features.auth.auth_view import AuthView
 from features.notifications.notifications_logic import (
@@ -21,6 +29,7 @@ from features.reservations.reservation_logic import (
 )
 from features.reservations.reservation_view import ReservationView
 from firebase_rest import FirebaseRestError
+from fcm_bridge import FcmBridge
 
 
 def _supports_browser_notifications(page: ft.Page) -> bool:
@@ -39,6 +48,18 @@ class DocuraEsperancaApplication:
             session_storage=self.auth_session_storage,
             on_message=self._on_foreground_notification,
         )
+        self.notification_bridge: FcmBridge | None = None
+        if _supports_browser_notifications(page):
+            self.notification_bridge = FcmBridge(
+                firebase_config=json.dumps(firebase_web_config()),
+                vapid_key=FCM_VAPID_KEY,
+                mode="listener",
+                on_restore_token=self.restore_notifications,
+                on_message=self._handle_fcm_message,
+                on_error=self._handle_fcm_error,
+            )
+        self._notification_restore_sequence = 0
+        self._notification_remove_sequence = 0
         self.catalog_controller = CatalogController()
         self.reservation_controller = ReservationController()
         self.reservation_filter_spot_id: str | None = None
@@ -98,14 +119,14 @@ class DocuraEsperancaApplication:
             on_reservations=self.open_reservations,
             on_remove_stock=self.remove_available_stock,
         )
-        self.root = ft.Stack(
-            controls=[
-                self.catalog_view.root,
-                self.auth_view.root,
-                self.reservation_view.root,
-            ],
-            expand=True,
-        )
+        root_controls = [
+            self.catalog_view.root,
+            self.auth_view.root,
+            self.reservation_view.root,
+        ]
+        if self.notification_bridge is not None:
+            root_controls.append(self.notification_bridge)
+        self.root = ft.Stack(controls=root_controls, expand=True)
         page.add(self.root)
         page.run_task(self.initialize)
         if page.pyodide:
@@ -172,31 +193,66 @@ class DocuraEsperancaApplication:
             ):
                 self.page.run_task(self.restore_notifications)
 
-    async def restore_notifications(self) -> None:
+    async def restore_notifications(self, event=None) -> None:
         user_id = self.auth_controller.user_id
         id_token = self.auth_controller.id_token
-        if not _supports_browser_notifications(self.page) or not user_id or not id_token:
+        if (
+            not _supports_browser_notifications(self.page)
+            or self.notification_bridge is None
+            or not user_id
+            or not id_token
+        ):
             self.auth_view.set_notifications_enabled(False)
             return
         try:
-            await self.notification_controller.restore_for_user(
-                user_id, id_token
-            )
-        except (FirebaseRestError, NotificationError) as exc:
+            if event is None:
+                should_restore = await self.notification_controller.restore_for_user(
+                    user_id, id_token
+                )
+                if should_restore:
+                    self._notification_restore_sequence += 1
+                    self.notification_bridge.restore_request = str(
+                        self._notification_restore_sequence
+                    )
+                    self.notification_bridge.update()
+            else:
+                payload = self._notification_event_payload(event)
+                token = payload.get("token")
+                if payload.get("state") == "granted" and isinstance(token, str):
+                    await self.notification_controller.restore_for_user(
+                        user_id, id_token, token
+                    )
+        except (FirebaseRestError, NotificationError, ValueError) as exc:
             self.show_notice(f"Não foi possível restaurar as notificações: {exc}")
         self.auth_view.set_notifications_enabled(
             self.notification_controller.enabled
         )
 
-    async def enable_notifications(self, _=None) -> None:
+    async def enable_notifications(self, event=None) -> None:
         user_id = self.auth_controller.user_id
         id_token = self.auth_controller.id_token
         if not user_id or not id_token:
             self.show_message("Entre na sua conta para ativar notificações.")
             return
         try:
-            await self.notification_controller.enable(user_id, id_token)
-        except (FirebaseRestError, NotificationError) as exc:
+            payload = self._notification_event_payload(event)
+            state = payload.get("state")
+            token = payload.get("token")
+            if state == "denied":
+                raise NotificationError(
+                    "O navegador bloqueou as notificações. Permita-as nas "
+                    "configurações do site e tente novamente."
+                )
+            if state == "unsupported":
+                raise NotificationError(
+                    "Este navegador não oferece suporte a notificações push."
+                )
+            if state != "granted" or not isinstance(token, str) or not token:
+                raise NotificationError(
+                    "Não foi possível obter a permissão de notificações."
+                )
+            await self.notification_controller.enable(user_id, id_token, token)
+        except (FirebaseRestError, NotificationError, ValueError) as exc:
             self.show_message(str(exc))
             return
         self.auth_view.set_notifications_enabled(True)
@@ -218,9 +274,51 @@ class DocuraEsperancaApplication:
                 raise NotificationError(
                     f"Não foi possível desativar as notificações: {exc}"
                 ) from exc
+        self._notification_remove_sequence += 1
+        if self.notification_bridge is not None:
+            self.notification_bridge.remove_request = str(
+                self._notification_remove_sequence
+            )
+            self.notification_bridge.update()
         self.auth_view.set_notifications_enabled(False)
         if not preserve_preference:
             self.show_notice("Notificações desativadas neste navegador.")
+
+    @staticmethod
+    def _notification_event_payload(event) -> dict:
+        if event is None or not isinstance(event.data, str):
+            raise NotificationError(
+                "O navegador retornou uma resposta inválida para notificações."
+            )
+        try:
+            payload = json.loads(event.data)
+        except json.JSONDecodeError as exc:
+            raise NotificationError(
+                "O navegador retornou uma resposta inválida para notificações."
+            ) from exc
+        if not isinstance(payload, dict):
+            raise NotificationError(
+                "O navegador retornou uma resposta inválida para notificações."
+            )
+        return payload
+
+    def _handle_fcm_message(self, event) -> None:
+        if isinstance(event.data, str):
+            self.notification_controller.handle_foreground_message(event.data)
+
+    def _handle_fcm_error(self, event) -> None:
+        try:
+            payload = self._notification_event_payload(event)
+        except NotificationError:
+            self.show_message(
+                "Não foi possível inicializar as notificações neste navegador."
+            )
+            return
+        message = payload.get("message")
+        self.show_message(
+            message if isinstance(message, str) else
+            "Não foi possível inicializar as notificações neste navegador."
+        )
 
     def _on_foreground_notification(self, title: str, body: str) -> None:
         message = f"{title}: {body}" if body else title

@@ -46,9 +46,13 @@ Windows / PowerShell:
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "flet>=1.1.2" "tzdata>=2024.2"
-.\.venv\Scripts\flet.exe run --web
+.\.venv\Scripts\python.exe -m pip install "flet[test]>=1.1.2" "flet-cli>=1.1.2" "flet-web>=1.1.2" "tzdata>=2024.2"
+.\.venv\Scripts\flet.exe debug web
 ```
+
+O controle FCM é uma extensão Flutter compilada com o cliente Web do Flet.
+Por isso, use `flet debug web` para desenvolvimento ou gere o pacote com
+`flet build web`; `flet run --web` usa um cliente genérico sem essa extensão.
 
 Para a suíte de testes:
 
@@ -74,6 +78,12 @@ Defina no `.env` da raiz as configurações públicas do Firebase. Para novas in
 As chaves antigas prefixadas por `MAPHI_` continuam aceitas como fallback temporário de compatibilidade. Não coloque senha, conta de serviço ou `SUPABASE_DB_URL` no `.env` do cliente.
 
 `FCM_VAPID_KEY` é a chave pública Web Push do Firebase Cloud Messaging, obtida em **Firebase Console → Configurações do projeto → Cloud Messaging → Web Push certificates**. Ela não é uma credencial privada. Cadastre-a também como variável `FCM_VAPID_KEY` em **GitHub → Settings → Secrets and variables → Actions → Variables**.
+
+Depois do login, use **Ativar notificações** no menu da conta e aceite a
+permissão do navegador. O pedido é executado pelo cliente Flutter na janela
+principal do navegador; o Python do build estático roda em um Worker e não pode
+acessar `window`. O service worker FCM fica sob `/fcm/` para não substituir o
+service worker PWA do Flutter.
 
 Ao testar um build local servido por `flet serve`, configure também
 `DOCURA_DE_ESPERANCA_API_URL=https://docura-e-esperanca-app.web.app` no `.env`.
