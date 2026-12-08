@@ -36,7 +36,7 @@ def test_parse_catalog_response_maps_database_fields():
             name="Brigadeiro",
             description="",
             stock=2,
-            color="#F0E2D6",
+            color="#F3E7DA",
             image_url="https://example.com/cake.jpg",
         )
     ]
@@ -473,7 +473,7 @@ async def test_catalog_maps_supabase_fields_and_stock():
             name="Brigadeiro",
             description="Chocolate",
             stock=3,
-            color="#F0E2D6",
+            color="#F3E7DA",
             image_url="https://example.com/brigadeiro.png",
             regular_price=45,
             promotional_price=39.9,

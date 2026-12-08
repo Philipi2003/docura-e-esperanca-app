@@ -12,7 +12,7 @@ from features.catalog.catalog_logic import Cake
 
 DEFAULT_API_URL = "https://docura-e-esperanca-app.web.app"
 CATALOG_PATH = "/api/v1/catalog"
-CAKE_COLORS = ("#F0E2D6", "#F4E9D5", "#F3E4E6", "#E9EEDC", "#F2E6D5", "#F1E1DD")
+CAKE_COLORS = ("#F3E7DA", "#D9A69B", "#FAF7F3")
 
 
 class CatalogApiError(Exception):

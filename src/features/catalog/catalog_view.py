@@ -225,48 +225,25 @@ class CatalogView:
             )
 
         header = ft.Container(
-            content=ft.ResponsiveRow(
+            content=ft.Row(
                 controls=[
                     ft.Container(
-                        col={"xs": 12, "md": 4},
-                        content=ft.Row(
-                            controls=[
-                                ft.Container(
-                                    content=ft.Icon(
-                                        ft.Icons.CAKE_OUTLINED,
-                                        color=ft.Colors.WHITE,
-                                        size=23,
-                                    ),
-                                    bgcolor=ACCENT,
-                                    border_radius=13,
-                                    width=42,
-                                    height=42,
-                                    alignment=ft.Alignment.CENTER,
-                                ),
-                                ft.Column(
-                                    controls=[
-                                        ft.Text(
-                                            "Doçura",
-                                            size=23,
-                                            weight=ft.FontWeight.BOLD,
-                                            color=INK,
-                                        ),
-                                        ft.Text(
-                                            "DOCES FEITOS COM CARINHO",
-                                            size=9,
-                                            color=MUTED,
-                                            weight=ft.FontWeight.W_600,
-                                        ),
-                                    ],
-                                    spacing=0,
-                                ),
-                            ],
-                            spacing=10,
+                        content=ft.Image(
+                            src="img/logo_doce_esperanca.png",
+                            width=72,
+                            height=72,
+                            fit=ft.BoxFit.CONTAIN,
+                            semantics_label="Doçura de Esperança",
                         ),
+                        width=72,
+                        height=72,
+                        bgcolor=BACKGROUND,
+                        border=ft.Border.all(1, BORDER),
+                        border_radius=36,
+                        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                        alignment=ft.Alignment.CENTER,
                     ),
                     ft.Container(
-                        col={"xs": 12, "md": 8},
-                        alignment=ft.Alignment.CENTER_RIGHT,
                         content=ft.Row(
                             controls=[
                                 self.reservations_button,
@@ -275,11 +252,14 @@ class CatalogView:
                             spacing=8,
                             wrap=True,
                             alignment=ft.MainAxisAlignment.END,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         ),
+                        alignment=ft.Alignment.CENTER_RIGHT,
+                        expand=True,
                     ),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                run_spacing=8,
+                spacing=12,
             ),
             bgcolor=SURFACE,
             border=ft.Border.only(bottom=ft.BorderSide(1, BORDER)),
@@ -302,7 +282,7 @@ class CatalogView:
                                                 size=15,
                                             ),
                                             ft.Text(
-                                                "FEITO HOJE, COM CARINHO",
+                                                "Doces que aquecem o coração",
                                                 color=ACCENT,
                                                 size=11,
                                                 weight=ft.FontWeight.W_600,
@@ -318,11 +298,13 @@ class CatalogView:
                                     ),
                                 ),
                                 ft.Text(
-                                    "Um pedacinho de felicidade\nem cada fatia.",
-                                    size=34,
-                                    weight=ft.FontWeight.BOLD,
+                                    "Provem, e vejam como o Senhor é bom.",
+                                    size=32,
+                                    weight=ft.FontWeight.W_500,
                                     color=INK,
                                     font_family="Georgia",
+                                    italic=True,
+                                    style=ft.TextStyle(letter_spacing=0.2),
                                 ),
                                 ft.Text(
                                     "Escolha seus favoritos e veja o que está fresquinho por aqui.",
@@ -385,9 +367,9 @@ class CatalogView:
                 run_spacing=16,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            bgcolor="#F4EDE5",
+            bgcolor=SURFACE,
             border_radius=24,
-            padding=ft.Padding.symmetric(horizontal=28, vertical=26),
+            padding=ft.Padding.symmetric(horizontal=32, vertical=30),
         )
 
         catalog_heading = ft.ResponsiveRow(

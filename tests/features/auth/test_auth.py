@@ -71,9 +71,10 @@ async def test_google_logout_signs_out_from_firebase_bridge():
     controller.google_auth_client.sign_out.assert_awaited_once()
 
 
-def test_mobile_header_places_account_actions_on_a_separate_row():
+@pytest.mark.parametrize("width", [320, 390, 430, 768, 1440])
+def test_header_keeps_logo_and_account_actions_in_one_row(width):
     page = SimpleNamespace(
-        width=390,
+        width=width,
         services=[],
         floating_action_button=None,
         update=Mock(),
@@ -97,8 +98,18 @@ def test_mobile_header_places_account_actions_on_a_separate_row():
     )
 
     header = view.root.content.controls[0]
-    assert isinstance(header.content, ft.ResponsiveRow)
-    assert [control.col["xs"] for control in header.content.controls] == [12, 12]
+    assert isinstance(header.content, ft.Row)
+    logo, actions = header.content.controls
+    assert isinstance(logo.content, ft.Image)
+    assert logo.content.src == "img/logo_doce_esperanca.png"
+    assert logo.width == logo.height == 72
+    assert logo.border_radius == 36
+    assert actions.expand is True
+    assert isinstance(actions.content, ft.Row)
+    assert actions.content.controls == [
+        view.reservations_button,
+        view.account_button,
+    ]
     assert (
         view.root.content.horizontal_alignment
         == ft.CrossAxisAlignment.STRETCH
