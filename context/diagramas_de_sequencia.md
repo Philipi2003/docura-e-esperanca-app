@@ -1,15 +1,15 @@
-# Diagramas de Sequencia do MaphiApp
+# Diagramas de Sequencia da Doçura de Esperança
 ## 1. Inicializacao da aplicacao
 ```mermaid
 sequenceDiagram
     actor Usuario
     participant Flet as Flet Page
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant Auth as AuthController
     participant Storage as SharedPreferences
     participant Catalog as CatalogController
     participant Spots as PickupSpotController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Hosting as Firebase Hosting
     participant Function as Cloud Function
     participant DB as Supabase
@@ -23,7 +23,7 @@ sequenceDiagram
     Flet-->>App: page.run_task(initialize)
 
     App->>Auth: restore_session()
-    Auth->>Storage: get("maphi.auth.session")
+    Auth->>Storage: get("docura_de_esperanca.auth.session")
     alt Sessao persistida encontrada
         Storage-->>Auth: refreshToken + provider
         Auth->>Firebase Auth: refresh_session(refreshToken)
@@ -81,12 +81,12 @@ sequenceDiagram
     participant View as AuthView
     participant Auth as AuthController
     participant Firebase as FirebaseAuthClient
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
     participant Firestore
     participant Pref as SharedPreferences
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
 
     Usuario->>View: informa email e senha
     View->>Auth: submit(email, password)
@@ -130,7 +130,7 @@ sequenceDiagram
     participant Pyodide as Ponte Pyodide
     participant JS as firebase_auth_bridge.js
     participant Firebase as Firebase Authentication
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
     participant Firestore
@@ -171,7 +171,7 @@ sequenceDiagram
     participant Auth as AuthController
     participant Google as FirebaseGoogleAuthClient
     participant Pref as SharedPreferences
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
 
     Usuario->>View: escolhe sair
     View->>Auth: logout()
@@ -179,7 +179,7 @@ sequenceDiagram
         Auth->>Google: sign_out()
         Google-->>Auth: sessao do Firebase JS encerrada
     end
-    Auth->>Pref: remove("maphi.auth.session")
+    Auth->>Pref: remove("docura_de_esperanca.auth.session")
     Auth->>Auth: limpa idToken, refreshToken, perfil e role
     Auth-->>App: on_auth_changed()
     App->>App: role volta para CLIENTE
@@ -191,9 +191,9 @@ sequenceDiagram
 sequenceDiagram
     actor Usuario
     participant View as CatalogView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant Controller as CatalogController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Hosting as Firebase Hosting
     participant Cloud as Cloud Function
     participant DB as Supabase
@@ -218,9 +218,9 @@ sequenceDiagram
 sequenceDiagram
     actor Cliente
     participant Catalog as CatalogView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant RC as ReservationController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
     participant Reserva as _create_reservation
@@ -270,9 +270,9 @@ sequenceDiagram
 sequenceDiagram
     actor Usuario
     participant View as ReservationView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant RC as ReservationController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
 
@@ -318,9 +318,9 @@ sequenceDiagram
 sequenceDiagram
     actor Usuario
     participant View as ReservationView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant RC as ReservationController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
 
@@ -359,9 +359,9 @@ sequenceDiagram
 sequenceDiagram
     actor Dono
     participant View as ReservationView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant RC as ReservationController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
 
@@ -395,9 +395,9 @@ sequenceDiagram
 sequenceDiagram
     actor Dono
     participant View as ProductionFormView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant Catalog as CatalogController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
 
@@ -430,9 +430,9 @@ sequenceDiagram
 sequenceDiagram
     actor Dono
     participant View as CatalogView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant Catalog as CatalogController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
 
@@ -462,10 +462,10 @@ sequenceDiagram
 sequenceDiagram
     actor Dono
     participant View as CatalogView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant Catalog as CatalogController
     participant Storage as FirebaseStorageClient
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
     participant Firestore
@@ -507,9 +507,9 @@ sequenceDiagram
 sequenceDiagram
     actor Dono
     participant View as CatalogView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant Catalog as CatalogController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
     participant Storage as FirebaseStorageClient
@@ -543,9 +543,9 @@ sequenceDiagram
 sequenceDiagram
     actor Dono
     participant View as PickupSpotFormView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant Spots as PickupSpotController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
 
@@ -574,10 +574,10 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor Dono
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant Spots as PickupSpotController
     participant RC as ReservationController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
 
@@ -608,9 +608,9 @@ sequenceDiagram
 sequenceDiagram
     actor Dono
     participant View as ReservationView
-    participant App as MaphiApplication
+    participant App as DocuraEsperancaApplication
     participant RC as ReservationController
-    participant API as MaphiApiClient
+    participant API as DocuraApiClient
     participant Cloud as Cloud Function
     participant DB as Supabase
 

@@ -1,4 +1,4 @@
--- Align an existing Supabase database with the current MaphiApp features.
+-- Align an existing Supabase database with the current Doçura de Esperança features.
 -- Apply this once in the Supabase SQL Editor before deploying the new API.
 
 ALTER TABLE public.item_types

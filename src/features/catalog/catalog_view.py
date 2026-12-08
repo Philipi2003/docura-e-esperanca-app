@@ -246,7 +246,7 @@ class CatalogView:
                                 ft.Column(
                                     controls=[
                                         ft.Text(
-                                            "maphi",
+                                            "Doçura",
                                             size=23,
                                             weight=ft.FontWeight.BOLD,
                                             color=INK,

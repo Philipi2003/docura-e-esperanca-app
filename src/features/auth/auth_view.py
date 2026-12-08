@@ -138,7 +138,7 @@ class AuthView:
                                         size=20,
                                     ),
                                     ft.Text(
-                                        "maphi",
+                                        "Doçura",
                                         size=20,
                                         weight=ft.FontWeight.BOLD,
                                         color=INK,

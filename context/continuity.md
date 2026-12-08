@@ -1,99 +1,72 @@
-# Continuidade do MaphiApp
+# Continuidade da Doçura de Esperança
 
-Atualizado em 18/11/2026.
+Atualizado em 08/12/2026.
 
-## Objetivo e decisões atuais
+## Estado atual
 
-O MaphiApp é um aplicativo de catálogo e venda de bolos, com acesso de cliente
-e administração do dono. A persistência transacional foi migrada de Firestore
-para PostgreSQL no Supabase, atendendo à exigência de banco SQL e mantendo o
-projeto dentro do uso pretendido de baixo custo. Firebase Authentication e
-Firebase Storage continuam em uso.
+O projeto é uma PWA derivada do Maphi_Vendas e agora identificada como **Doçura de Esperança**.
 
-O cliente não acessa a API REST do Supabase. As operações de catálogo, estoque,
-locais de retirada, reservas e perfis passam pela Cloud Function, que valida o
-Firebase ID token e acessa PostgreSQL diretamente no servidor. O papel
-autoritativo está em `public.users.role`; a Function sincroniza esse papel em
-`users/{uid}` no Firestore exclusivamente para as regras de acesso às imagens no
-Firebase Storage.
+A base técnica atual é:
 
-## Arquitetura
+- Flet WebAssembly/PWA.
+- Firebase Authentication.
+- Firebase Storage.
+- Firebase Hosting.
+- Cloud Functions em Python.
+- PostgreSQL no Supabase.
 
-O app segue MVC organizado por feature, sem uma migração estrutural pendente:
+Arquitetura MVC organizada por feature:
 
-- Views Flet ficam em `*_view.py`.
-- Models, regras de negócio e controllers das features ficam principalmente em
-  `*_logic.py`.
-- `MaphiApplication` coordena navegação, permissões e sincronização entre
-  features.
-- `maphi_api.py` concentra as chamadas autenticadas à Cloud Function.
-- Firebase Authentication e Storage permanecem na integração Firebase do app.
+- Views em `src/features/*/*_view.py`.
+- Models, regras e controllers em `src/features/*/*_logic.py`.
+- Coordenação geral em `src/application.py`.
+- Integração da API em `src/docura_api.py`.
+- Integração Firebase REST em `src/firebase_rest.py`.
 
-O README contém o mapeamento mais detalhado das responsabilidades e os passos de
-configuração: [README.md](../README.md).
+## Dados e backend
 
-## Backend e dados
+- A API usa Firebase Admin para validar ID tokens.
+- A autorização administrativa usa `public.users.role = 'DONO'`.
+- O banco é acessado diretamente pela Cloud Function por `SUPABASE_DB_URL`.
+- Catálogo, estoque, locais e reservas não são gravados pela API REST do Supabase.
+- Reservas são processadas de forma transacional.
+- Preços, nomes de cliente e dados dos locais são preservados por snapshots.
+- Estoque disponível e reservado são controlados por status.
+- Exclusões de reservas e locais são preferencialmente lógicas.
 
-- A implementação da API está em `functions/api.py`; ela usa Firebase Admin
-  para validar tokens e `psycopg` para conversar diretamente com PostgreSQL.
-- O schema para bancos novos está em `context/schema_supabase.sql`.
-- A migração de bancos existentes está em
-  `context/migration_supabase_app_alignment.sql`. Ela não inventa preços:
-  sabores sem preço precisam ser corrigidos antes de aceitar reservas.
-- As tabelas habilitam RLS sem políticas para bloquear acesso pela Data API do
-  Supabase; o backend usa uma conexão de servidor.
-- O segredo `SUPABASE_DB_URL` deve ficar no Secret Manager, não no app nem no
-  repositório. `functions/.env` é reservado às configurações Web públicas do
-  Firebase no formato dotenv.
-- As rotas privadas exigem `Authorization: Bearer <Firebase ID token>`. A
-  autorização de operações administrativas é verificada pela role no banco.
-- Uma reserva com vários sabores/unidades é criada como uma única reserva e
-  processada na mesma transação. Preço, cliente e local são preservados em
-  snapshots.
-- O estoque administrativo distingue unidades disponíveis e reservadas. A
-  remoção em lote altera atomicamente apenas unidades disponíveis; para remover
-  unidades reservadas, o dono precisa primeiro cancelar a reserva relacionada.
-- O endpoint de cadastro de estoque aceita lotes de até 500 unidades por sabor.
-- As datas dos locais devem incluir fuso horário; as janelas de retirada têm
-  duração mínima de 15 minutos.
+## Branding e compatibilidade
 
-## App e responsividade
+O projeto passou por rebranding técnico para Doçura de Esperança:
 
-- O catálogo, estoque, locais, reservas e perfis carregam pela Cloud Function.
-- A autenticação continua no Firebase Authentication; imagens continuam no
-  Firebase Storage.
-- A interface é mobile-first. Abaixo de 768 px, a escolha de local de retirada
-  usa BottomSheet; em tablet e desktop usa AlertDialog.
-- Cadastro de produção, novo local e novo sabor abrem formulários adaptáveis em
-  tela cheia no mobile e mantêm o diálogo em telas maiores.
-- Os cards de reserva usam largura fluida e conteúdo/ações adaptáveis para
-  evitar textos cortados em mobile.
+- `MaphiApplication` foi substituída por `DocuraEsperancaApplication`.
+- `MaphiApiClient` foi substituído por `DocuraApiClient`.
+- `src/maphi_api.py` foi substituído por `src/docura_api.py`.
+- A chave de sessão passou a ser `docura_de_esperanca.auth.session`.
+- Novas configurações usam prefixo `DOCURA_DE_ESPERANCA_`.
 
-## Validação recente
+Aliases `MAPHI_*` permanecem temporariamente como fallback para configurações já existentes. Eles não devem ser usados em documentação ou novas integrações.
 
-- A última suíte executada após os ajustes responsivos passou com 70 testes.
-- Os testes do app agora espelham a organização por feature em
-  `tests/features/`, com diretórios separados para aplicação, configuração e
-  infraestrutura.
-- Após a reorganização dos arquivos, os mesmos 70 testes passaram novamente.
-- O build web Flet terminou com sucesso.
-- `git diff --check` passou.
-- A documentação MVC foi atualizada no README.
+## Responsividade
 
-Esses resultados são da árvore local. Não há confirmação de que o schema ou a
-migração tenham sido aplicados no Supabase, nem de que as alterações mais
-recentes da API e do app tenham sido publicadas. Versões anteriores podem já
-estar implantadas; confira o estado remoto antes de fazer novo deploy.
+- Mobile-first.
+- Abaixo de 768 px, formulários e seleção de local usam comportamentos adaptados para tela.
+- Em telas maiores, o app mantém diálogos e layouts adequados ao desktop.
 
-## Próximos passos ao retomar
+## Validações pendentes
 
-1. Verificar no Supabase se o schema atual ou a migração de alinhamento já foi
-   aplicado; preencher preços existentes que ainda estejam nulos.
-2. Conferir os segredos e a configuração Firebase, sem copiar credenciais para
-   o repositório.
-3. Publicar a Cloud Function e o Hosting quando banco e configuração estiverem
-   prontos. Publicar somente Hosting não atualiza a Function.
-4. Fazer um teste integrado de login, perfil, catálogo, estoque, reserva com
-   vários sabores, cancelamento e fluxo de imagens.
+Validar nesta máquina antes de considerar a mudança concluída:
 
-Consulte [README.md](../README.md) para os comandos de deploy e configuração.
+1. Executar toda a suíte de testes.
+2. Confirmar que não restam imports antigos para `maphi_api`.
+3. Confirmar que o build Flet Web termina sem erros.
+4. Confirmar se o schema de produção já corresponde ao schema atual.
+5. Confirmar as chaves públicas do Firebase usadas pelo ambiente.
+6. Testar login, perfil, catálogo, reserva múltipla, cancelamento e imagens.
+
+Não há confirmação neste arquivo de que uma publicação remota já contenha o rebranding ou as alterações locais.
+
+## Próxima sessão
+
+Leia primeiro [project_context.md](project_context.md) e [README.md](../README.md).
+
+Antes de alterar código, execute a suíte existente e identifique o comportamento coberto pelos testes. Para novas regras, adicione casos focados na feature correspondente.

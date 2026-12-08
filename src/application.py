@@ -19,7 +19,7 @@ from features.reservations.reservation_view import ReservationView
 from firebase_rest import FirebaseRestError
 
 
-class MaphiApplication:
+class DocuraEsperancaApplication:
     def __init__(self, page: ft.Page):
         self.page = page
         configure_page(page)
@@ -118,7 +118,7 @@ class MaphiApplication:
         self.page.show_dialog(
             ft.AlertDialog(
                 modal=True,
-                title=ft.Text("Maphi Doces", color=INK),
+                title=ft.Text("Doçura de Esperança", color=INK),
                 content=ft.Text(message, color=MUTED),
                 actions=[
                     ft.TextButton(
@@ -578,5 +578,5 @@ class MaphiApplication:
         return removed
 
 
-def create_application(page: ft.Page) -> MaphiApplication:
-    return MaphiApplication(page)
+def create_application(page: ft.Page) -> DocuraEsperancaApplication:
+    return DocuraEsperancaApplication(page)

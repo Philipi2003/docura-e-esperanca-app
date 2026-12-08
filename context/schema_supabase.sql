@@ -1,4 +1,4 @@
--- MaphiApp PostgreSQL schema for Supabase.
+-- Doçura de Esperança PostgreSQL schema for Supabase.
 -- Authentication is handled externally; auth_uid stores the provider's user ID.
 
 CREATE TABLE IF NOT EXISTS public.users (

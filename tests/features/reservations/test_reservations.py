@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import flet as ft
 import pytest
 
-from application import MaphiApplication
+from application import DocuraEsperancaApplication
 from features.reservations.reservation_logic import Reservation, ReservationController
 from features.reservations.reservation_view import ReservationView
 
@@ -61,7 +61,7 @@ def test_reservation_card_uses_fluid_width_and_wraps_header_on_mobile():
 
 @pytest.mark.asyncio
 async def test_reserving_multiple_flavors_creates_one_reservation():
-    app = object.__new__(MaphiApplication)
+    app = object.__new__(DocuraEsperancaApplication)
     app.auth_controller = SimpleNamespace(
         is_authenticated=True,
         is_owner=False,

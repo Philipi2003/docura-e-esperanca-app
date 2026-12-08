@@ -3,13 +3,13 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from application import MaphiApplication
+from application import DocuraEsperancaApplication
 
 
 @pytest.mark.asyncio
 async def test_application_restores_session_before_loading_catalog():
     events = []
-    app = object.__new__(MaphiApplication)
+    app = object.__new__(DocuraEsperancaApplication)
     app.auth_controller = SimpleNamespace(
         restore_session=AsyncMock(
             side_effect=lambda: events.append("restore") or True

@@ -1,11 +1,11 @@
 [project]
-name = "maphiapp"
+name = "docura-de-esperanca-app"
 version = "0.1.0"
-description = "MaphiApp PWA"
+description = "Doçura de Esperança PWA"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [
-    { name = "Maphi Doces" }
+    { name = "Doçura de Esperança" }
 ]
 dependencies = [
     "flet>=1.1.2",
@@ -28,10 +28,10 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 
 [tool.flet]
-org = "com.maphi"
-product = "maphiapp"
-company = "Maphi Doces"
-copyright = "Copyright (C) 2026 Maphi Doces"
+org = "com.docuraesperanca"
+product = "docura-de-esperanca"
+company = "Doçura de Esperança"
+copyright = "Copyright (C) 2026 Doçura de Esperança"
 
 # src/assets/icon.png is the icon for every platform. Keep it transparent and
 # filling the whole canvas: web, Windows and Linux show it as-is, and Flet

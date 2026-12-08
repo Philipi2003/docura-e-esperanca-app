@@ -7,7 +7,7 @@ from firebase_rest import FirebaseFirestoreClient, FirebaseStorageClient
 
 @pytest.mark.asyncio
 async def test_storage_upload_returns_public_download_url():
-    client = FirebaseStorageClient(bucket="maphi-bucket")
+    client = FirebaseStorageClient(bucket="docura-bucket")
     client._request = AsyncMock(return_value={
         "downloadTokens": "download-token"
     })
@@ -20,7 +20,7 @@ async def test_storage_upload_returns_public_download_url():
     )
 
     assert url == (
-        "https://firebasestorage.googleapis.com/v0/b/maphi-bucket/o/"
+        "https://firebasestorage.googleapis.com/v0/b/docura-bucket/o/"
         "itemTypes%2Fowner-uid%2Fchocolate%20cake.png"
         "?alt=media&token=download-token"
     )
@@ -29,11 +29,11 @@ async def test_storage_upload_returns_public_download_url():
 
 @pytest.mark.asyncio
 async def test_storage_delete_uses_encoded_object_path_and_auth_token():
-    client = FirebaseStorageClient(bucket="maphi-bucket")
+    client = FirebaseStorageClient(bucket="docura-bucket")
     client._request = AsyncMock(return_value={})
 
     deleted = await client.delete_image(
-        "https://firebasestorage.googleapis.com/v0/b/maphi-bucket/o/"
+        "https://firebasestorage.googleapis.com/v0/b/docura-bucket/o/"
         "itemTypes%2Fowner-uid%2Fchocolate%20cake.png?alt=media&token=secret",
         "owner-token",
     )
@@ -52,7 +52,7 @@ async def test_storage_delete_uses_encoded_object_path_and_auth_token():
 
 @pytest.mark.asyncio
 async def test_storage_delete_ignores_external_image_urls():
-    client = FirebaseStorageClient(bucket="maphi-bucket")
+    client = FirebaseStorageClient(bucket="docura-bucket")
     client._request = AsyncMock()
 
     deleted = await client.delete_image(
@@ -65,7 +65,7 @@ async def test_storage_delete_ignores_external_image_urls():
 
 @pytest.mark.asyncio
 async def test_item_type_query_uses_firestore_run_query_endpoint():
-    client = FirebaseFirestoreClient(project_id="maphi-project")
+    client = FirebaseFirestoreClient(project_id="docura-project")
     client._request = AsyncMock(return_value=[])
 
     await client.list_active_item_types()
@@ -73,7 +73,7 @@ async def test_item_type_query_uses_firestore_run_query_endpoint():
     request_url = client._request.await_args.args[0]
     request_options = client._request.await_args.kwargs
     assert request_url == (
-        "https://firestore.googleapis.com/v1/projects/maphi-project/"
+        "https://firestore.googleapis.com/v1/projects/docura-project/"
         "databases/(default)/documents:runQuery"
     )
     assert request_options["payload"]["structuredQuery"]["from"] == [
@@ -83,7 +83,7 @@ async def test_item_type_query_uses_firestore_run_query_endpoint():
 
 @pytest.mark.asyncio
 async def test_inventory_check_queries_item_type_with_owner_token():
-    client = FirebaseFirestoreClient(project_id="maphi-project")
+    client = FirebaseFirestoreClient(project_id="docura-project")
     client._request = AsyncMock(return_value=[{"document": {"name": "item-1"}}])
 
     assert await client.has_items_for_item_type("chocolate", "owner-token")
@@ -98,7 +98,7 @@ async def test_inventory_check_queries_item_type_with_owner_token():
 
 @pytest.mark.asyncio
 async def test_item_type_inventory_query_includes_all_item_statuses():
-    client = FirebaseFirestoreClient(project_id="maphi-project")
+    client = FirebaseFirestoreClient(project_id="docura-project")
     client._request = AsyncMock(return_value=[])
 
     await client.list_items_for_item_type("chocolate", "owner-token")
@@ -115,7 +115,7 @@ async def test_item_type_inventory_query_includes_all_item_statuses():
 
 @pytest.mark.asyncio
 async def test_firestore_updates_item_names_with_field_mask():
-    client = FirebaseFirestoreClient(project_id="maphi-project")
+    client = FirebaseFirestoreClient(project_id="docura-project")
     client._request = AsyncMock(return_value={})
 
     await client.update_documents_atomically(
@@ -135,7 +135,7 @@ async def test_firestore_updates_item_names_with_field_mask():
         {
             "update": {
                 "name": (
-                    "projects/maphi-project/databases/(default)/documents/"
+                    "projects/docura-project/databases/(default)/documents/"
                     "items/unit-1"
                 ),
                 "fields": {
@@ -149,7 +149,7 @@ async def test_firestore_updates_item_names_with_field_mask():
 
 @pytest.mark.asyncio
 async def test_available_item_query_filters_for_in_stock_status():
-    client = FirebaseFirestoreClient(project_id="maphi-project")
+    client = FirebaseFirestoreClient(project_id="docura-project")
     client._request = AsyncMock(return_value=[])
 
     await client.list_available_items()
@@ -165,7 +165,7 @@ async def test_available_item_query_filters_for_in_stock_status():
 
 @pytest.mark.asyncio
 async def test_firestore_creates_inventory_documents_atomically():
-    client = FirebaseFirestoreClient(project_id="maphi-project")
+    client = FirebaseFirestoreClient(project_id="docura-project")
     client._request = AsyncMock(return_value={})
 
     await client.create_documents_atomically(
@@ -196,7 +196,7 @@ async def test_firestore_creates_inventory_documents_atomically():
     writes = request_options["payload"]["writes"]
     assert len(writes) == 2
     assert writes[0]["update"]["name"] == (
-        "projects/maphi-project/databases/(default)/documents/items/unit-1"
+        "projects/docura-project/databases/(default)/documents/items/unit-1"
     )
     assert writes[1]["update"]["fields"]["itemTypeId"] == {
         "stringValue": "morango"
@@ -208,7 +208,7 @@ async def test_firestore_creates_inventory_documents_atomically():
 
 @pytest.mark.asyncio
 async def test_active_pickup_spot_query_only_returns_active_locations():
-    client = FirebaseFirestoreClient(project_id="maphi-project")
+    client = FirebaseFirestoreClient(project_id="docura-project")
     client._request = AsyncMock(return_value=[])
 
     await client.list_active_pickup_spots()

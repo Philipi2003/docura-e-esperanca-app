@@ -8,7 +8,7 @@ from firebase_rest import (
     FirebaseRestError,
     FirebaseStorageClient,
 )
-from maphi_api import MaphiApiClient
+from docura_api import DocuraApiClient
 
 MAX_STOCK_BATCH_UNITS = 500
 
@@ -42,7 +42,7 @@ class CatalogController:
         self.quantities = {cake.id: 0 for cake in self.cakes}
         self.active_filter = "Todos"
         self.search_query = ""
-        self.api_client = MaphiApiClient()
+        self.api_client = DocuraApiClient()
         self.storage_client = FirebaseStorageClient()
 
     async def load_item_types(

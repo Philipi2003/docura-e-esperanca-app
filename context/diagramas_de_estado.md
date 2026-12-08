@@ -1,4 +1,4 @@
-# Diagramas de Estado do MaphiApp
+# Diagramas de Estado da Doçura de Esperança
 ## 1. Sessao de autenticacao
 ```mermaid
 stateDiagram-v2

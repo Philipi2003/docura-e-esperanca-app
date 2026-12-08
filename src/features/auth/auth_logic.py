@@ -17,7 +17,7 @@ from app_config import (
     STORAGE_BUCKET,
 )
 from firebase_rest import FirebaseRestError
-from maphi_api import MaphiApiClient
+from docura_api import DocuraApiClient
 
 
 class FirebaseAuthError(ValueError):
@@ -247,7 +247,7 @@ class FirebaseGoogleAuthClient:
 
 
 class AuthController:
-    SESSION_STORAGE_KEY = "maphi.auth.session"
+    SESSION_STORAGE_KEY = "docura_de_esperanca.auth.session"
     INVALID_REFRESH_CODES = {
         "INVALID_REFRESH_TOKEN",
         "TOKEN_EXPIRED",
@@ -267,7 +267,7 @@ class AuthController:
         self.auth_client = FirebaseAuthClient()
         self.session_storage = session_storage
         self.google_auth_client = FirebaseGoogleAuthClient()
-        self.api_client = MaphiApiClient()
+        self.api_client = DocuraApiClient()
         self.role = "CLIENTE"
         self.auth_provider: str | None = None
 

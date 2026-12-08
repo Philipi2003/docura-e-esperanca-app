@@ -8,7 +8,7 @@ from features.catalog.catalog_card_view import CatalogCardView
 from features.catalog.catalog_logic import Cake, CatalogController
 from features.catalog.catalog_view import CatalogView
 from features.inventory.production_view import ProductionFormView
-from maphi_api import MaphiApiClient
+from docura_api import DocuraApiClient
 
 
 @pytest.mark.asyncio
@@ -142,7 +142,7 @@ def test_remove_stock_button_is_disabled_when_all_units_are_reserved():
 
 @pytest.mark.asyncio
 async def test_remove_items_api_sends_bulk_quantity():
-    client = MaphiApiClient()
+    client = DocuraApiClient()
     client._request = AsyncMock(return_value={"result": {"removed": 3}})
 
     removed = await client.remove_items(

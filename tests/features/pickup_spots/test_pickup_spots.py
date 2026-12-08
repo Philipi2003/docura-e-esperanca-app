@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import flet as ft
 import pytest
 
-from application import MaphiApplication
+from application import DocuraEsperancaApplication
 from features.pickup_spots.pickup_spots_logic import PickupSpot, PickupSpotController
 from features.pickup_spots.pickup_spots_view import PickupSpotFormView
 from firebase_rest import FirebaseRestError
@@ -281,7 +281,7 @@ async def test_deleting_pickup_spot_cancels_reservations_before_deleting_spot():
         assert id_token == "owner-token"
         events.append("cancel")
 
-    app = object.__new__(MaphiApplication)
+    app = object.__new__(DocuraEsperancaApplication)
     app.auth_controller = SimpleNamespace(
         is_owner=True,
         id_token="owner-token",
@@ -330,7 +330,7 @@ async def test_deleting_pickup_spot_cancels_reservations_before_deleting_spot():
 
 @pytest.mark.asyncio
 async def test_pickup_spot_is_not_deleted_when_reservation_cancellation_fails():
-    app = object.__new__(MaphiApplication)
+    app = object.__new__(DocuraEsperancaApplication)
     app.auth_controller = SimpleNamespace(
         is_owner=True,
         id_token="owner-token",

@@ -8,9 +8,9 @@ def test_loads_public_firebase_settings_from_functions_env(tmp_path, monkeypatch
     functions_dir.mkdir()
     env_path = functions_dir / ".env"
     env_path.write_text(
-        "MAPHI_FIREBASE_API_KEY=\"test-api-key\"\n"
-        "MAPHI_AUTH_DOMAIN=\"test.firebaseapp.com\"\n"
-        "MAPHI_PROJECT_ID=\"test-project\"\n"
+        "DOCURA_DE_ESPERANCA_FIREBASE_API_KEY=\"test-api-key\"\n"
+        "DOCURA_DE_ESPERANCA_AUTH_DOMAIN=\"test.firebaseapp.com\"\n"
+        "DOCURA_DE_ESPERANCA_PROJECT_ID=\"test-project\"\n"
         "SUPABASE_DB_URL: postgres://server-secret\n",
         encoding="utf-8",
     )

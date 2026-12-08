@@ -5,7 +5,7 @@ from decimal import Decimal
 from features.pickup_spots.pickup_spots_logic import (
     LOCAL_TIMEZONE,
 )
-from maphi_api import MaphiApiClient
+from docura_api import DocuraApiClient
 
 RESERVATION_ACTIVE = "ATIVA"
 RESERVATION_CANCELLED = "CANCELADA"
@@ -58,7 +58,7 @@ class Reservation:
 
 class ReservationController:
     def __init__(self) -> None:
-        self.api_client = MaphiApiClient()
+        self.api_client = DocuraApiClient()
         self.reservations: list[Reservation] = []
 
     async def load_reservations(

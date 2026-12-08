@@ -1,4 +1,4 @@
-# Diagramas de Atividade do MaphiApp
+# Diagramas de Atividade da Doçura de Esperança
 ## 1. Fluxo geral da aplicacao
 ```mermaid
 flowchart TD
@@ -41,7 +41,7 @@ flowchart TD
 ## 2. Inicializacao e restauracao da sessao
 ```mermaid
 flowchart TD
-    A([Abrir aplicacao]) --> B[MaphiApplication cria controllers e views]
+    A([Abrir aplicacao]) --> B[DocuraEsperancaApplication cria controllers e views]
     B --> C[AuthController verifica sessao persistida]
     C --> D{Existe refresh token?}
 

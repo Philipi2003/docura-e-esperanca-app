@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import re
 from zoneinfo import ZoneInfo
 
-from maphi_api import MaphiApiClient
+from docura_api import DocuraApiClient
 
 LOCAL_TIMEZONE = ZoneInfo("America/Sao_Paulo")
 MINIMUM_PICKUP_WINDOW = timedelta(minutes=15)
@@ -21,7 +21,7 @@ class PickupSpot:
 
 class PickupSpotController:
     def __init__(self):
-        self.api_client = MaphiApiClient()
+        self.api_client = DocuraApiClient()
         self.pickup_spots: list[PickupSpot] = []
         self.selected_pickup_spot_id: str | None = None
 

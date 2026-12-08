@@ -66,7 +66,10 @@ def parse_catalog_response(payload: Any) -> list[Cake]:
 def _catalog_url(is_pyodide: bool) -> str:
     if is_pyodide:
         return CATALOG_PATH
-    api_url = os.environ.get("MAPHI_API_URL", DEFAULT_API_URL).rstrip("/")
+    api_url = os.environ.get(
+        "DOCURA_DE_ESPERANCA_API_URL",
+        os.environ.get("MAPHI_API_URL", DEFAULT_API_URL),
+    ).rstrip("/")
     return f"{api_url}{CATALOG_PATH}"
 
 

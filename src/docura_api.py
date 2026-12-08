@@ -14,7 +14,7 @@ DEFAULT_API_URL = "https://docura-e-esperanca-app.web.app"
 API_PREFIX = "/api/v1"
 
 
-class MaphiApiClient:
+class DocuraApiClient:
     async def get_profile(self, id_token: str) -> dict:
         response = await self._request("GET", "/profile", id_token=id_token)
         return self._required_object(response, "profile")
@@ -270,7 +270,7 @@ class MaphiApiClient:
         except FirebaseRestError:
             raise
         except (JsException, OSError, ValueError) as exc:
-            raise FirebaseRestError("Não foi possível acessar a API do Maphi.") from exc
+            raise FirebaseRestError("Não foi possível acessar a API da Doçura de Esperança.") from exc
 
     def _request_sync(
         self,
@@ -298,7 +298,7 @@ class MaphiApiClient:
             self._raise_response_error(details, exc.code)
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise FirebaseRestError(
-                "Não foi possível acessar a API do Maphi."
+                "Não foi possível acessar a API da Doçura de Esperança."
             ) from exc
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise FirebaseRestError("A API retornou uma resposta inválida.") from exc
@@ -323,7 +323,7 @@ class MaphiApiClient:
         is_browser: bool,
         query: dict | None,
     ) -> str:
-        configured_url = os.getenv("MAPHI_API_URL")
+        configured_url = os.getenv("DOCURA_DE_ESPERANCA_API_URL") or os.getenv("MAPHI_API_URL")
         base_url = (
             configured_url.rstrip("/")
             if configured_url
@@ -352,8 +352,8 @@ class MaphiApiClient:
     def _raise_response_error(details: dict, status_code: int) -> None:
         error = details.get("error")
         message = (
-            error.get("message", "Falha ao acessar a API do Maphi.")
+            error.get("message", "Falha ao acessar a API da Doçura de Esperança.")
             if isinstance(error, dict)
-            else "Falha ao acessar a API do Maphi."
+            else "Falha ao acessar a API da Doçura de Esperança."
         )
         raise FirebaseRestError(message, status_code)
