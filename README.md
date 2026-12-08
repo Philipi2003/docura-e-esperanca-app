@@ -138,4 +138,14 @@ Para publicar o conjunto completo:
 firebase deploy --only functions,hosting,storage
 ```
 
+As regras do Storage e o CORS do bucket são configurações separadas. Para que
+as imagens remotas sejam carregadas pela aplicação Web, aplique também o CORS
+ao bucket (requer Google Cloud CLI autenticado no projeto):
+
+```powershell
+$bucket = "gs://docura-e-esperanca-app.firebasestorage.app"
+gcloud storage buckets update $bucket --cors-file=storage.cors.json
+gcloud storage buckets describe $bucket --format="yaml(cors_config)"
+```
+
 Consulte [context/project_context.md](context/project_context.md) antes de novas alterações arquiteturais.
