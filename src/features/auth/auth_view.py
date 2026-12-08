@@ -3,6 +3,7 @@ import flet as ft
 from app_config import ACCENT, BACKGROUND, BORDER, INK, MUTED, SURFACE
 from features.auth.account_button_view import AccountButtonView
 from features.auth.auth_logic import AuthController, FirebaseAuthError
+from features.notifications.notifications_logic import NotificationError
 
 
 INVALID_CREDENTIAL_CODES = {
@@ -23,6 +24,9 @@ class AuthView:
         on_auth_changed,
         on_mobile_open,
         on_mobile_close,
+        on_enable_notifications=None,
+        on_disable_notifications=None,
+        notifications_available: bool = False,
     ):
         self.page = page
         self.controller = controller
@@ -31,10 +35,16 @@ class AuthView:
         self.on_auth_changed = on_auth_changed
         self.on_mobile_open = on_mobile_open
         self.on_mobile_close = on_mobile_close
+        self.on_disable_notifications = on_disable_notifications
         self.dialog: ft.AlertDialog | None = None
         self.root = ft.Container(visible=False, expand=True, bgcolor=BACKGROUND)
         self.account_button_view = AccountButtonView(
-            controller, self.open, self._logout
+            controller,
+            self.open,
+            self._logout,
+            on_enable_notifications=on_enable_notifications,
+            on_disable_notifications=on_disable_notifications,
+            notifications_available=notifications_available,
         )
         self.account_button = self.account_button_view.button
         self._name_field: ft.TextField | None = None
@@ -48,8 +58,20 @@ class AuthView:
         self.account_button_view.refresh()
         self.page.update()
 
+    def set_notifications_enabled(self, enabled: bool) -> None:
+        self.account_button_view.set_notifications_enabled(enabled)
+        self.page.update()
+
     async def _logout(self, _=None) -> None:
         logout_errors = []
+        on_disable_notifications = getattr(
+            self, "on_disable_notifications", None
+        )
+        if on_disable_notifications is not None:
+            try:
+                await on_disable_notifications(preserve_preference=True)
+            except NotificationError as exc:
+                logout_errors.append(str(exc))
         try:
             await self.controller.sign_out_provider()
         except FirebaseAuthError as exc:

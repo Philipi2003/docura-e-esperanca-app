@@ -34,7 +34,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e . "flet[test]>=1.1.2" "flet-cli>=1.1.2" "flet-web>=1.1.2"
+          python -m pip install "flet[test]>=1.1.2" "flet-cli>=1.1.2" "flet-web>=1.1.2" "tzdata>=2024.2"
 
       - name: Run tests
         env:
@@ -51,9 +51,10 @@ jobs:
           MESSAGING_SENDER_ID: ${{ vars.MESSAGING_SENDER_ID }}
           APP_ID: ${{ vars.APP_ID }}
           MEASUREMENT_ID: ${{ vars.MEASUREMENT_ID }}
+          FCM_VAPID_KEY: ${{ vars.FCM_VAPID_KEY }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            for key in FIREBASE_API_KEY AUTH_DOMAIN PROJECT_ID STORAGE_BUCKET MESSAGING_SENDER_ID APP_ID MEASUREMENT_ID; do
+            for key in FIREBASE_API_KEY AUTH_DOMAIN PROJECT_ID STORAGE_BUCKET MESSAGING_SENDER_ID APP_ID MEASUREMENT_ID FCM_VAPID_KEY; do
               if [ -z "${!key}" ]; then
                 echo "::error::Configure the $key Actions variable before deploying."
                 exit 1
@@ -62,9 +63,9 @@ jobs:
           fi
 
           if [ -n "$FIREBASE_API_KEY" ]; then
-            printf 'FIREBASE_API_KEY=%s\nAUTH_DOMAIN=%s\nPROJECT_ID=%s\nSTORAGE_BUCKET=%s\nMESSAGING_SENDER_ID=%s\nAPP_ID=%s\nMEASUREMENT_ID=%s\n' \
+            printf 'FIREBASE_API_KEY=%s\nAUTH_DOMAIN=%s\nPROJECT_ID=%s\nSTORAGE_BUCKET=%s\nMESSAGING_SENDER_ID=%s\nAPP_ID=%s\nMEASUREMENT_ID=%s\nFCM_VAPID_KEY=%s\n' \
               "$FIREBASE_API_KEY" "$AUTH_DOMAIN" "$PROJECT_ID" "$STORAGE_BUCKET" \
-              "$MESSAGING_SENDER_ID" "$APP_ID" "$MEASUREMENT_ID" > src/.env
+              "$MESSAGING_SENDER_ID" "$APP_ID" "$MEASUREMENT_ID" "$FCM_VAPID_KEY" > src/.env
           else
             : > src/.env
           fi

@@ -28,6 +28,22 @@ class DocuraApiClient:
         )
         return self._required_object(response, "profile")
 
+    async def register_fcm_token(self, token: str, id_token: str) -> None:
+        await self._request(
+            "POST",
+            "/notifications/token",
+            id_token=id_token,
+            payload={"token": token},
+        )
+
+    async def unregister_fcm_token(self, token: str, id_token: str) -> None:
+        await self._request(
+            "DELETE",
+            "/notifications/token",
+            id_token=id_token,
+            payload={"token": token},
+        )
+
     async def list_item_types(
         self, *, include_inactive: bool = False, id_token: str | None = None
     ) -> list[dict]:

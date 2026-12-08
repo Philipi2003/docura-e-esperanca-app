@@ -1,0 +1,13 @@
+pyproject.toml
+src/fcm_bridge/__init__.py
+src/fcm_bridge/fcm_bridge.py
+src/fcm_bridge.egg-info/PKG-INFO
+src/fcm_bridge.egg-info/SOURCES.txt
+src/fcm_bridge.egg-info/dependency_links.txt
+src/fcm_bridge.egg-info/requires.txt
+src/fcm_bridge.egg-info/top_level.txt
+src/flutter/fcm_bridge/pubspec.lock
+src/flutter/fcm_bridge/pubspec.yaml
+src/flutter/fcm_bridge/lib/fcm_bridge.dart
+src/flutter/fcm_bridge/lib/src/extension.dart
+src/flutter/fcm_bridge/lib/src/fcm_bridge.dart

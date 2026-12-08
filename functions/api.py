@@ -13,6 +13,7 @@ import firebase_admin
 from firebase_admin import auth as firebase_auth
 from firebase_admin.exceptions import FirebaseError
 from firebase_admin import firestore as firebase_firestore
+from firebase_admin import messaging as firebase_messaging
 from google.api_core.exceptions import GoogleAPIError
 import psycopg
 from firebase_functions import https_fn
@@ -278,6 +279,42 @@ def _profile(
         (uid, name, email, phone, update_name, update_phone),
     ).fetchone()
     return row
+
+
+def _register_fcm_token(
+    connection: psycopg.Connection,
+    claims: dict[str, Any],
+    payload: dict[str, Any],
+) -> dict[str, bool]:
+    _only_fields(payload, {"token"})
+    token = _required_text(payload.get("token"), "token", 4096)
+    if any(character.isspace() for character in token):
+        raise ApiError(400, "invalid_token", "O token de notificação é inválido.")
+
+    connection.execute(
+        """
+        INSERT INTO public.fcm_tokens (token, auth_uid)
+        VALUES (%s, %s)
+        ON CONFLICT (token) DO UPDATE
+        SET auth_uid = EXCLUDED.auth_uid, updated_at = now()
+        """,
+        (token, claims["uid"]),
+    )
+    return {"registered": True}
+
+
+def _unregister_fcm_token(
+    connection: psycopg.Connection,
+    claims: dict[str, Any],
+    payload: dict[str, Any],
+) -> dict[str, bool]:
+    _only_fields(payload, {"token"})
+    token = _required_text(payload.get("token"), "token", 4096)
+    connection.execute(
+        "DELETE FROM public.fcm_tokens WHERE token = %s AND auth_uid = %s",
+        (token, claims["uid"]),
+    )
+    return {"registered": False}
 
 
 def _require_owner(
@@ -1109,8 +1146,10 @@ def _delete_pickup_spot(
         """,
         (spot_id,),
     ).fetchall()
+    cancelled_reservation_ids = []
     for row in active_reservations:
         _cancel_reservation(connection, claims, row["id"])
+        cancelled_reservation_ids.append(row["id"])
 
     row = connection.execute(
         """
@@ -1123,7 +1162,208 @@ def _delete_pickup_spot(
     ).fetchone()
     if row is None:
         raise ApiError(404, "pickup_spot_not_found", "O local não foi encontrado.")
-    return {"deleted": True, "id": row["id"]}
+    return {
+        "deleted": True,
+        "id": row["id"],
+        "_notification_context": {
+            "reservation_ids": cancelled_reservation_ids,
+        },
+    }
+
+
+def _route_notification(
+    route: str,
+    result: dict[str, Any],
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    if route == "reservation_create":
+        return {
+            "event": "new_reservation",
+            "audience": "DONO",
+            "title": "Nova reserva",
+            "body": "Uma nova reserva foi criada.",
+        }
+
+    if route.startswith("admin_reservation_update:"):
+        reservation = result.get("reservation") or {}
+        return {
+            "event": "reservation_completed",
+            "reservation_id": str(reservation.get("id", "")),
+            "title": "Reserva concluída",
+            "body": "A situação da sua reserva foi atualizada.",
+        }
+
+    if route.startswith("reservation_cancel:"):
+        reservation = result.get("reservation") or {}
+        if reservation.get("cancelled_by") == "DONO":
+            return {
+                "event": "reservation_cancelled",
+                "reservation_id": str(reservation.get("id", "")),
+                "title": "Reserva cancelada",
+                "body": "A dona cancelou sua reserva.",
+            }
+
+    if route.startswith("admin_pickup_spot_delete:"):
+        reservation_ids = (context or {}).get("reservation_ids", [])
+        if reservation_ids:
+            return {
+                "event": "reservation_cancelled",
+                "reservation_ids": reservation_ids,
+                "title": "Reserva cancelada",
+                "body": "Um local foi removido e sua reserva foi cancelada.",
+            }
+
+    if route == "admin_item_type_create":
+        item_type = result.get("item_type") or {}
+        if item_type.get("is_active") and not item_type.get("is_custom_order_only"):
+            return {
+                "event": "new_item_type",
+                "audience": "CLIENTE",
+                "title": "Novo sabor no catálogo",
+                "body": str(item_type.get("name") or "Confira as novidades."),
+            }
+
+    if route == "admin_items_create" and result.get("items"):
+        return {
+            "event": "new_stock",
+            "audience": "CLIENTE",
+            "title": "Novas unidades disponíveis",
+            "body": "Temos novidades disponíveis no catálogo.",
+        }
+
+    return None
+
+
+def _notification_tokens(
+    connection: psycopg.Connection,
+    notification: dict[str, Any],
+) -> list[str]:
+    reservation_ids = notification.get("reservation_ids")
+    if reservation_ids:
+        rows = connection.execute(
+            """
+            SELECT DISTINCT t.token
+            FROM public.fcm_tokens AS t
+            JOIN public.users AS u ON u.auth_uid = t.auth_uid
+            JOIN public.reservations AS r ON r.user_id = u.id
+            WHERE r.id = ANY(%s) AND u.role = 'CLIENTE'
+            """,
+            (reservation_ids,),
+        ).fetchall()
+        return [row["token"] for row in rows]
+
+    reservation_id = notification.get("reservation_id")
+    if reservation_id:
+        rows = connection.execute(
+            """
+            SELECT token
+            FROM public.fcm_tokens
+            WHERE auth_uid = (
+                SELECT u.auth_uid
+                FROM public.reservations AS r
+                JOIN public.users AS u ON u.id = r.user_id
+                WHERE r.id = %s AND u.role = 'CLIENTE'
+            )
+            """,
+            (reservation_id,),
+        ).fetchall()
+    else:
+        rows = connection.execute(
+            """
+            SELECT t.token
+            FROM public.fcm_tokens AS t
+            JOIN public.users AS u ON u.auth_uid = t.auth_uid
+            WHERE u.role = %s
+            """,
+            (notification["audience"],),
+        ).fetchall()
+    return [row["token"] for row in rows]
+
+
+def _dispatch_route_notification(
+    route: str,
+    result: dict[str, Any],
+    connection_factory: Callable[[], psycopg.Connection],
+    context: dict[str, Any] | None = None,
+) -> None:
+    notification = _route_notification(route, result, context)
+    if notification is None:
+        return
+
+    try:
+        with connection_factory() as connection:
+            tokens = _notification_tokens(connection, notification)
+    except psycopg.Error:
+        logging.exception(
+            "Could not load FCM recipients for event %s",
+            notification["event"],
+        )
+        return
+
+    if not tokens:
+        return
+
+    data = {
+        "event": notification["event"],
+        "title": notification["title"],
+        "body": notification["body"],
+        "url": "/",
+    }
+    invalid_tokens = []
+    sent_count = 0
+    try:
+        for start in range(0, len(tokens), 500):
+            batch_tokens = tokens[start : start + 500]
+            response = firebase_messaging.send_each_for_multicast(
+                firebase_messaging.MulticastMessage(
+                    tokens=batch_tokens,
+                    data=data,
+                    webpush=firebase_messaging.WebpushConfig(
+                        headers={"Urgency": "high"}
+                    ),
+                ),
+                app=_firebase_app(),
+            )
+            sent_count += response.success_count
+            for token, item_response in zip(batch_tokens, response.responses):
+                if item_response.success:
+                    continue
+                error = item_response.exception
+                error_code = str(getattr(error, "code", "unknown"))
+                logging.warning(
+                    "FCM delivery failed for event %s: %s",
+                    notification["event"],
+                    error_code,
+                )
+                if error_code.endswith(
+                    (
+                        "registration-token-not-registered",
+                        "invalid-registration-token",
+                    )
+                ):
+                    invalid_tokens.append(token)
+    except (FirebaseError, GoogleAPIError):
+        logging.exception(
+            "FCM send failed for event %s",
+            notification["event"],
+        )
+        return
+
+    if invalid_tokens:
+        try:
+            with connection_factory() as connection:
+                connection.execute(
+                    "DELETE FROM public.fcm_tokens WHERE token = ANY(%s)",
+                    (invalid_tokens,),
+                )
+        except psycopg.Error:
+            logging.exception("Could not remove invalid FCM tokens")
+
+    logging.info(
+        "FCM event %s delivered to %s devices",
+        notification["event"],
+        sent_count,
+    )
 
 
 def _request_path(request: https_fn.Request) -> str:
@@ -1192,7 +1432,16 @@ def handle_request(
         claims = _authenticate(request, token_verifier)
         with connection_factory() as connection:
             result, status = _run_private_route(private_route, request, claims, connection)
-            return _response(request, result, status)
+        notification_context = result.pop("_notification_context", None)
+        response = _response(request, result, status)
+        if status < 400:
+            _dispatch_route_notification(
+                private_route,
+                result,
+                connection_factory,
+                notification_context,
+            )
+        return response
     except ApiError as exc:
         return _error(request, exc.status, exc.code, exc.message)
     except psycopg.errors.UniqueViolation:
@@ -1220,6 +1469,10 @@ def handle_request(
 def _resolve_private_route(path: str, method: str) -> str | None:
     fixed_routes = {
         f"{API_PREFIX}/profile": {"GET": "profile_get", "POST": "profile_upsert"},
+        f"{API_PREFIX}/notifications/token": {
+            "POST": "fcm_token_register",
+            "DELETE": "fcm_token_unregister",
+        },
         f"{API_PREFIX}/reservations": {
             "GET": "reservations_list",
             "POST": "reservation_create",
@@ -1274,6 +1527,8 @@ def _allowed_methods(path: str) -> str:
         return "POST"
     if path.endswith("/admin/items/remove"):
         return "POST"
+    if path.endswith("/notifications/token"):
+        return "POST, DELETE"
     if "/admin/item-types/" in path or "/admin/items/" in path or "/admin/pickup-spots/" in path:
         return "PATCH, DELETE"
     if "/admin/reservations/" in path:
@@ -1306,6 +1561,10 @@ def _run_private_route(
     claims: dict[str, Any],
     connection: psycopg.Connection,
 ) -> tuple[dict[str, Any], int]:
+    if route == "fcm_token_register":
+        return _register_fcm_token(connection, claims, _body(request)), 200
+    if route == "fcm_token_unregister":
+        return _unregister_fcm_token(connection, claims, _body(request)), 200
     if route == "profile_get":
         profile = _profile(connection, claims)
         _sync_firebase_storage_role(profile)

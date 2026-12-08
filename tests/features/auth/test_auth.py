@@ -16,6 +16,7 @@ from features.auth.auth_view import AuthView
 from features.catalog.catalog_logic import CatalogController
 from features.catalog.catalog_view import CatalogView
 from features.pickup_spots.pickup_spots_logic import PickupSpotController
+from fcm_bridge import FcmBridge
 
 
 @pytest.mark.asyncio
@@ -289,6 +290,30 @@ def test_authenticated_account_button_offers_logout():
     assert menu.items[0].content == "Sair"
     menu.items[0].on_click()
     assert logout_calls == [True]
+
+
+def test_account_button_can_toggle_browser_notifications():
+    controller = AuthController()
+    controller.set_user("Maria")
+    account_button = AccountButtonView(
+        controller,
+        on_login=lambda: None,
+        on_logout=lambda: None,
+        on_enable_notifications=lambda: None,
+        on_disable_notifications=lambda: None,
+        notifications_available=True,
+    )
+
+    menu = account_button.button.content
+    bridge = menu.items[0].content
+    assert isinstance(bridge, FcmBridge)
+    assert bridge.enabled is False
+    assert bridge.on_token is not None
+    assert bridge.on_disable is not None
+
+    account_button.set_notifications_enabled(True)
+
+    assert account_button.button.content.items[0].content.enabled is True
 
 
 def test_reopening_auth_view_after_registration_starts_at_login():
