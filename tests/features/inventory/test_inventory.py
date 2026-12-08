@@ -136,8 +136,20 @@ def test_remove_stock_button_is_disabled_when_all_units_are_reserved():
     )
 
     assert remove_button.disabled
-    assert "Reservados: 2" in footer.controls[-1].value
-    assert "cancele uma reserva" in footer.controls[-1].value
+    stock_details = next(
+        control.value
+        for control in footer.controls
+        if isinstance(control, ft.Text) and "Reservados:" in control.value
+    )
+    contact_container = next(
+        control
+        for control in footer.controls
+        if isinstance(control, ft.Container)
+        and isinstance(control.content, ft.OutlinedButton)
+    )
+    assert "Reservados: 2" in stock_details
+    assert "cancele uma reserva" in stock_details
+    assert contact_container.alignment == ft.Alignment.CENTER
 
 
 @pytest.mark.asyncio

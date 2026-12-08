@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import flet as ft
 import pytest
 
+from contact_links import INSTAGRAM_URL, WHATSAPP_URL
 from features.auth.account_button_view import AccountButtonView
 from features.auth.auth_logic import (
     AuthController,
@@ -113,6 +114,36 @@ def test_header_keeps_logo_and_account_actions_in_one_row(width):
     assert (
         view.root.content.horizontal_alignment
         == ft.CrossAxisAlignment.STRETCH
+    )
+    footer = view.root.content.controls[-1]
+    contacts = footer.content.controls[0]
+    assert view.root.content.controls[1].expand is None
+    assert footer.bgcolor == "#FAF7F3"
+    assert len(footer.content.controls) == 1
+    assert isinstance(contacts, ft.Row)
+    assert len(contacts.controls) == 2
+    assert all(contact.expand is True for contact in contacts.controls)
+    assert contacts.wrap is False
+    whatsapp_card, instagram_card = contacts.controls
+    assert whatsapp_card.url == WHATSAPP_URL
+    assert instagram_card.url == INSTAGRAM_URL
+    assert whatsapp_card.content.controls[0].semantics_label == "WhatsApp"
+    assert instagram_card.content.controls[0].semantics_label == "Instagram"
+    assert (
+        whatsapp_card.content.controls[1].controls[0].value
+        == "Entre em contato"
+    )
+    assert (
+        whatsapp_card.content.controls[1].controls[1].value
+        == "+55 21 99516-3201"
+    )
+    assert (
+        instagram_card.content.controls[1].controls[0].value
+        == "Acompanhe nossas novidades"
+    )
+    assert (
+        instagram_card.content.controls[1].controls[1].value
+        == "@docuradeesperanca"
     )
 
 

@@ -8,7 +8,9 @@ from zoneinfo import ZoneInfo
 import flet as ft
 import pytest
 
+from contact_links import whatsapp_link
 from features.catalog.catalog_api import CatalogApiError, parse_catalog_response
+from features.catalog.catalog_card_view import CatalogCardView
 from features.catalog.catalog_logic import Cake, CatalogController
 from features.catalog.catalog_view import CatalogView
 from features.pickup_spots.pickup_spots_logic import PickupSpot, PickupSpotController
@@ -40,6 +42,46 @@ def test_parse_catalog_response_maps_database_fields():
             image_url="https://example.com/cake.jpg",
         )
     ]
+
+
+def test_contact_button_only_appears_for_out_of_stock_products():
+    available_card = CatalogCardView(
+        Cake("available", "Bolo de limão", "", 1, "#F0E2D6"),
+        quantity=0,
+        is_owner=False,
+        on_quantity_change=lambda _: None,
+    ).build()
+    unavailable_card = CatalogCardView(
+        Cake("sold-out", "Torta maçã & canela", "", 0, "#F0E2D6"),
+        quantity=0,
+        is_owner=False,
+        on_quantity_change=lambda _: None,
+    ).build()
+
+    available_footer = available_card.content.content.controls[-1]
+    unavailable_footer = unavailable_card.content.content.controls[-1]
+    assert not any(
+        isinstance(control, ft.OutlinedButton)
+        for control in available_footer.controls
+    )
+    assert len(unavailable_footer.controls) == 1
+    contact_container = unavailable_footer.controls[0]
+    assert contact_container.alignment == ft.Alignment.CENTER
+    contact_button = contact_container.content
+    assert isinstance(contact_button, ft.OutlinedButton)
+    assert contact_button.content.controls[0].semantics_label == "WhatsApp"
+    assert contact_button.content.controls[1].value == "Entrar em contato"
+    assert contact_button.url == whatsapp_link(
+        "Olá! Gostaria de saber quando o produto "
+        "Torta maçã & canela estará disponível."
+    )
+
+
+def test_whatsapp_link_encodes_accents_spaces_and_reserved_characters():
+    assert whatsapp_link("Olá! Limão & bolo [2]") == (
+        "https://wa.me/5521995163201?"
+        "text=Ol%C3%A1!%20Lim%C3%A3o%20%26%20bolo%20%5B2%5D"
+    )
 
 
 @pytest.mark.parametrize("stock", [True, -1, "2"])

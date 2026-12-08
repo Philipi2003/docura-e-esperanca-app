@@ -11,6 +11,7 @@ from app_config import (
     MUTED,
     SURFACE,
 )
+from contact_links import whatsapp_icon, whatsapp_link
 from features.catalog.catalog_logic import Cake
 
 
@@ -80,27 +81,16 @@ class CatalogCardView:
                     text_align=ft.TextAlign.CENTER,
                 )
             )
+            if not available:
+                footer_controls.append(self._contact_button())
             footer = ft.Column(controls=footer_controls, spacing=4)
         elif available:
             footer = ft.Column(
                 controls=[self._quantity_control()], spacing=4
             )
         else:
-            footer = ft.Container(
-                content=ft.Text(
-                    (
-                        "Encomendas ainda indisponíveis"
-                        if cake.is_custom_order_only
-                        else "Avise-me quando voltar"
-                    ),
-                    color=MUTED,
-                    size=12,
-                    weight=ft.FontWeight.W_500,
-                ),
-                alignment=ft.Alignment.CENTER,
-                border=ft.Border.all(1, BORDER),
-                border_radius=14,
-                padding=ft.Padding.symmetric(vertical=12),
+            footer = ft.Column(
+                controls=[self._contact_button()],
             )
         overlays = [
             ft.Container(
@@ -251,6 +241,31 @@ class CatalogCardView:
             border=ft.Border.all(1, BORDER),
             border_radius=14,
             padding=ft.Padding.symmetric(horizontal=4, vertical=1),
+        )
+
+    def _contact_button(self) -> ft.Control:
+        message = (
+            "Olá! Gostaria de saber quando o produto "
+            f"{self.cake.name} estará disponível."
+        )
+        return ft.Container(
+            content=ft.OutlinedButton(
+                content=ft.Row(
+                    controls=[
+                        whatsapp_icon(20),
+                        ft.Text("Entrar em contato", size=12),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=7,
+                    tight=True,
+                ),
+                url=whatsapp_link(message),
+                style=ft.ButtonStyle(
+                    color=GREEN,
+                    side=ft.BorderSide(1, BORDER),
+                ),
+            ),
+            alignment=ft.Alignment.CENTER,
         )
 
     def _price(self) -> ft.Control:

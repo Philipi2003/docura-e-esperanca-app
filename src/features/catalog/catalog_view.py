@@ -12,6 +12,12 @@ from app_config import (
     MUTED,
     SURFACE,
 )
+from contact_links import (
+    INSTAGRAM_URL,
+    WHATSAPP_URL,
+    instagram_icon,
+    whatsapp_icon,
+)
 from features.catalog.catalog_logic import (
     Cake,
     CatalogController,
@@ -425,19 +431,17 @@ class CatalogView:
                     ),
                     self.results_label,
                     self.catalog_grid,
-                    ft.Container(height=48),
                 ],
                 spacing=20,
                 width=1180,
             ),
             alignment=ft.Alignment.TOP_CENTER,
             padding=ft.Padding.symmetric(horizontal=24, vertical=28),
-            expand=True,
         )
         return ft.SafeArea(
             expand=True,
             content=ft.Column(
-                controls=[header, content],
+                controls=[header, content, self._contact_footer()],
                 spacing=0,
                 scroll=ft.ScrollMode.AUTO,
                 expand=True,
@@ -1139,6 +1143,77 @@ class CatalogView:
                 else None
             ),
         ).build()
+
+    def _contact_footer(self) -> ft.Control:
+        def contact_card(
+            icon: ft.Control, title: str, detail: str, url: str
+        ) -> ft.Control:
+            return ft.Container(
+                content=ft.Row(
+                    controls=[
+                        icon,
+                        ft.Column(
+                            controls=[
+                                ft.Text(
+                                    title,
+                                    size=10,
+                                    weight=ft.FontWeight.W_600,
+                                    color=INK,
+                                    max_lines=2,
+                                ),
+                                ft.Text(
+                                    detail,
+                                    size=10,
+                                    color=MUTED,
+                                    max_lines=2,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                ),
+                            ],
+                            spacing=2,
+                            expand=True,
+                        ),
+                    ],
+                    spacing=7,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                expand=True,
+                padding=ft.Padding.symmetric(horizontal=9, vertical=8),
+                bgcolor=SURFACE,
+                border=ft.Border.all(1, BORDER),
+                border_radius=20,
+                url=url,
+                tooltip=title,
+            )
+
+        return ft.Container(
+            content=ft.Column(
+                controls=[
+                    ft.Row(
+                        controls=[
+                            contact_card(
+                                whatsapp_icon(28),
+                                "Entre em contato",
+                                "+55 21 99516-3201",
+                                WHATSAPP_URL,
+                            ),
+                            contact_card(
+                                instagram_icon(28),
+                                "Acompanhe nossas novidades",
+                                "@docuradeesperanca",
+                                INSTAGRAM_URL,
+                            ),
+                        ],
+                        spacing=8,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                ],
+                spacing=5,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+            bgcolor=SURFACE,
+            border=ft.Border.only(top=ft.BorderSide(1, BORDER)),
+            padding=ft.Padding.symmetric(horizontal=14, vertical=12),
+        )
 
     async def _ask_remove_stock(self, cake: Cake) -> None:
         if not self.is_owner or self.on_remove_stock is None:

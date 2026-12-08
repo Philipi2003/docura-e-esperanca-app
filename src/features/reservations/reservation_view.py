@@ -10,6 +10,7 @@ from app_config import (
     MUTED,
     SURFACE,
 )
+from contact_links import whatsapp_icon, whatsapp_link
 from features.pickup_spots.pickup_spots_logic import LOCAL_TIMEZONE, PickupSpot
 from features.reservations.reservation_logic import Reservation
 from firebase_rest import FirebaseRestError
@@ -167,6 +168,7 @@ class ReservationView:
         self.page.update()
 
     def _reservation_card(self, reservation: Reservation) -> ft.Control:
+        reservation_identifier = reservation.id[:8]
         status_color = (
             GREEN
             if reservation.is_active
@@ -246,6 +248,29 @@ class ReservationView:
             )
 
         actions = []
+        message = (
+            "Olá! Sou o cliente da reserva "
+            f"{reservation_identifier} e gostaria de obter algumas informações."
+            if reservation_identifier.strip()
+            else "Olá! Gostaria de obter algumas informações sobre minha reserva."
+        )
+        actions.append(
+            ft.OutlinedButton(
+                content=ft.Row(
+                    controls=[
+                        whatsapp_icon(20),
+                        ft.Text("Entrar em contato"),
+                    ],
+                    spacing=7,
+                    tight=True,
+                ),
+                url=whatsapp_link(message),
+                style=ft.ButtonStyle(
+                    color=GREEN,
+                    side=ft.BorderSide(1, BORDER),
+                ),
+            )
+        )
         if reservation.is_active:
             actions.append(
                 ft.TextButton(
@@ -291,7 +316,7 @@ class ReservationView:
                             ft.Container(
                                 col={"xs": 12, "sm": 7},
                                 content=ft.Text(
-                                    f"Reserva #{reservation.id[:8]}",
+                                    f"Reserva #{reservation_identifier}",
                                     weight=ft.FontWeight.BOLD,
                                     color=INK,
                                     max_lines=1,

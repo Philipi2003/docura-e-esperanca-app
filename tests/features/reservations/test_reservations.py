@@ -6,6 +6,7 @@ import flet as ft
 import pytest
 
 from application import DocuraEsperancaApplication
+from contact_links import whatsapp_link
 from features.reservations.reservation_logic import Reservation, ReservationController
 from features.reservations.reservation_view import ReservationView
 
@@ -23,7 +24,7 @@ def test_reservation_card_uses_fluid_width_and_wraps_header_on_mobile():
         on_message=Mock(),
     )
     reservation = Reservation(
-        id="reservation-12345678",
+        id="a401bda7-f8b1-4f5c-8a35-da1a0aa30aca",
         user_id="user-1",
         user_name="Cliente com nome extenso",
         pickup_spot_id="centro",
@@ -56,6 +57,52 @@ def test_reservation_card_uses_fluid_width_and_wraps_header_on_mobile():
     assert (
         view.root.content.content.horizontal_alignment
         == ft.CrossAxisAlignment.STRETCH
+    )
+    actions = card.content.controls[-1]
+    contact_button = actions.controls[0]
+    assert contact_button.content.controls[0].semantics_label == "WhatsApp"
+    assert contact_button.content.controls[1].value == "Entrar em contato"
+    assert header.controls[0].content.value == "Reserva #a401bda7"
+    assert contact_button.url == whatsapp_link(
+        "Olá! Sou o cliente da reserva a401bda7 "
+        "e gostaria de obter algumas informações."
+    )
+
+
+def test_reservation_contact_falls_back_when_identifier_is_missing():
+    page = SimpleNamespace(update=Mock())
+    view = ReservationView(
+        page,
+        on_back=Mock(),
+        on_cancel=AsyncMock(),
+        on_complete=AsyncMock(),
+        on_delete=AsyncMock(),
+        on_filter=AsyncMock(),
+        on_refresh=AsyncMock(),
+        on_message=Mock(),
+    )
+    reservation = Reservation(
+        id=" ",
+        user_id="user-1",
+        user_name="Cliente",
+        pickup_spot_id="centro",
+        pickup_spot_name="Loja do Centro",
+        pickup_spot_address="Rua A",
+        pickup_arrival_at=None,
+        pickup_departure_at=None,
+        item_ids=(),
+        item_type_names=(),
+        unit_prices=(),
+        total_amount=Decimal("0.00"),
+        sale_type="NORMAL",
+        status="ATIVA",
+        created_at=None,
+    )
+
+    card = view._reservation_card(reservation)
+    contact_button = card.content.controls[-1].controls[0]
+    assert contact_button.url == whatsapp_link(
+        "Olá! Gostaria de obter algumas informações sobre minha reserva."
     )
 
 
