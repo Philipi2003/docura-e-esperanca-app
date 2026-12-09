@@ -51,7 +51,6 @@ class AuthView:
         self._email_field: ft.TextField | None = None
         self._password_field: ft.TextField | None = None
         self._submit_button: ft.FilledButton | None = None
-        self._google_button: ft.OutlinedButton | None = None
         self._form_error: ft.Text | None = None
 
     def refresh_account_button(self) -> None:
@@ -259,25 +258,6 @@ class AuthView:
                 self._submit_button.disabled = False
                 self.page.update()
 
-    async def _submit_google(self, _=None) -> None:
-        if self._google_button is not None:
-            self._google_button.disabled = True
-            self.page.update()
-
-        try:
-            await self.controller.submit_google()
-            self._finish_sign_in()
-        except FirebaseAuthError as exc:
-            self.on_message(str(exc))
-        except Exception as exc:  # pragma: no cover - runtime/browser failures
-            self.on_message(f"Não foi possível entrar com Google: {exc}")
-        finally:
-            if self._google_button is not None and (
-                self.dialog is not None or self.root.visible
-            ):
-                self._google_button.disabled = False
-                self.page.update()
-
     def _finish_sign_in(self) -> None:
         self.account_button_view.refresh()
         self.on_auth_changed()
@@ -327,11 +307,6 @@ class AuthView:
             ),
             on_click=self._submit_form,
         )
-        self._google_button = ft.OutlinedButton(
-            "Continuar com Google",
-            icon=ft.Icons.ACCOUNT_CIRCLE_OUTLINED,
-            on_click=self._submit_google,
-        )
         self._form_error = ft.Text(
             color="#B3261E",
             size=13,
@@ -349,16 +324,6 @@ class AuthView:
                 *fields,
                 self._form_error,
                 self._submit_button,
-                ft.Row(
-                    controls=[
-                        ft.Container(expand=True, height=1, bgcolor=BORDER),
-                        ft.Text("ou", size=12, color=MUTED),
-                        ft.Container(expand=True, height=1, bgcolor=BORDER),
-                    ],
-                    spacing=12,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
-                self._google_button,
                 mode_action,
             ],
             spacing=16,

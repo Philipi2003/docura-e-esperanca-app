@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import flet as ft
 
 from adaptive_form import build_adaptive_form_surface
@@ -32,6 +34,9 @@ from features.pickup_spots.pickup_spots_logic import (
 )
 
 NEW_CATEGORY_OPTION = "__new_category_option__"
+LOGO_IMAGE_BYTES = (
+    Path(__file__).resolve().parents[2] / "logo_doce_esperanca.png"
+).read_bytes()
 
 
 class CatalogView:
@@ -245,7 +250,7 @@ class CatalogView:
                 controls=[
                     ft.Container(
                         content=ft.Image(
-                            src="img/logo_doce_esperanca.png",
+                            src=LOGO_IMAGE_BYTES,
                             width=72,
                             height=72,
                             fit=ft.BoxFit.CONTAIN,

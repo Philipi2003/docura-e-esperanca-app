@@ -96,7 +96,7 @@ O segredo de banco é configurado separadamente:
 firebase functions:secrets:set SUPABASE_DB_URL
 ```
 
-Para Google Sign-In, habilite Google no Firebase Authentication e autorize os domínios usados no ambiente.
+O login com Google está temporariamente oculto na interface porque ainda não foi validado/configurado no Firebase. Use e-mail e senha; não reative o botão antes de habilitar o provedor no Firebase Authentication e validar os domínios autorizados.
 
 ## Banco de dados
 

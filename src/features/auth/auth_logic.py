@@ -203,9 +203,6 @@ class FirebaseGoogleAuthClient:
         self._to_js = to_js
         return self._module
 
-    async def prepare(self) -> None:
-        await self._load_module()
-
     async def sign_in(self) -> dict:
         module = await self._load_module()
         config = firebase_web_config()
@@ -492,7 +489,3 @@ class AuthController:
             raise FirebaseAuthError(
                 "Login validado, mas não foi possível salvar a sessão neste dispositivo."
             )
-
-    @staticmethod
-    def google_message() -> str:
-        return "O login com Google ainda não foi configurado no MVP. Use e-mail e senha para entrar."
