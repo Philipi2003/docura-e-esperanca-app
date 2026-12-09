@@ -27,6 +27,7 @@ def test_parse_catalog_response_maps_database_fields():
                     "description": None,
                     "image_url": " https://example.com/cake.jpg ",
                     "stock": 2,
+                    "category": "Brownies",
                 }
             ]
         }
@@ -40,6 +41,7 @@ def test_parse_catalog_response_maps_database_fields():
             stock=2,
             color="#F3E7DA",
             image_url="https://example.com/cake.jpg",
+            category="Brownies",
         )
     ]
 
@@ -114,12 +116,30 @@ def test_controller_replaces_cakes_and_clamps_existing_selection():
     assert controller.selected_count == 2
 
 
+def test_category_filter_combines_with_stock_filter_and_search():
+    controller = CatalogController(
+        [
+            Cake("brownie", "Brownie", "", 2, "#F0E2D6", category="Brownies"),
+            Cake("cookie", "Cookie", "", 0, "#F0E2D6", category="Cookies"),
+            Cake("brownie-empty", "Brownie branco", "", 0, "#F0E2D6", category="Brownies"),
+        ]
+    )
+
+    controller.set_category_filter("Brownies")
+    controller.set_filter("Disponíveis")
+    controller.set_search_query("brownie")
+
+    assert [cake.id for cake in controller.filtered_cakes] == ["brownie"]
+
+
 @pytest.mark.asyncio
 async def test_saving_item_type_updates_catalog_after_closing_form():
     events = []
     view = object.__new__(CatalogView)
     view.item_type_name = SimpleNamespace(value="Limão")
     view.item_type_description = SimpleNamespace(value="Bolo cítrico")
+    view.item_type_category = SimpleNamespace(value="Brownies")
+    view.item_type_new_category = SimpleNamespace(value="")
     view.item_type_regular_price = SimpleNamespace(value="42,00")
     view.item_type_promotional_price = SimpleNamespace(value="")
     view.item_type_custom_order = SimpleNamespace(value=False)
@@ -149,6 +169,7 @@ async def test_saving_item_type_updates_catalog_after_closing_form():
     assert events.index("refresh") < close_index < catalog_update_index
     assert catalog_update_index < events.index("notice")
     view.on_create_item_type.assert_awaited_once()
+    assert view.on_create_item_type.await_args.kwargs["category"] == "Brownies"
 
 
 def test_catalog_displays_pickup_location_and_schedule():
@@ -357,6 +378,7 @@ def test_pickup_selector_uses_responsive_surface_and_selects_location(width):
 @pytest.mark.asyncio
 async def test_mobile_item_type_form_uses_fullscreen_bottom_sheet():
     view = object.__new__(CatalogView)
+    view.controller = SimpleNamespace(cakes=[])
     view.on_message = Mock()
     view.page = SimpleNamespace(
         width=390,
@@ -382,6 +404,7 @@ async def test_edit_form_shows_delete_only_when_no_inventory_exists(can_delete):
         is_active=False,
     )
     view = object.__new__(CatalogView)
+    view.controller = SimpleNamespace(cakes=[cake])
     view.on_check_item_type_inventory = AsyncMock(return_value=can_delete)
     view.on_message = lambda _: None
     view.page = SimpleNamespace(show_dialog=lambda _: None, update=Mock())
@@ -398,12 +421,13 @@ async def test_edit_button_opens_edit_form():
     shown_dialogs = []
     view = object.__new__(CatalogView)
     view.is_owner = True
-    view.controller = SimpleNamespace(quantities={"chocolate": 0})
+    view.controller = SimpleNamespace(quantities={"chocolate": 0}, cakes=[])
     view.on_check_item_type_inventory = AsyncMock(return_value=True)
     view.on_message = lambda _: None
     view.on_remove_stock = None
     view.page = SimpleNamespace(show_dialog=shown_dialogs.append, update=Mock())
     cake = Cake("chocolate", "Chocolate", "Bolo", 0, "#F0E2D6")
+    view.controller.cakes = [cake]
 
     card = view._cake_card(cake)
     edit_button = card.content.content.controls[0].content.controls[2].content
@@ -420,7 +444,7 @@ async def test_edit_button_opens_form_if_inventory_check_fails():
     shown_dialogs = []
     view = object.__new__(CatalogView)
     view.is_owner = True
-    view.controller = SimpleNamespace(quantities={"chocolate": 0})
+    view.controller = SimpleNamespace(quantities={"chocolate": 0}, cakes=[])
     view.on_check_item_type_inventory = AsyncMock(
         side_effect=FirebaseRestError("Firestore indisponível", 503)
     )
@@ -428,6 +452,7 @@ async def test_edit_button_opens_form_if_inventory_check_fails():
     view.on_remove_stock = None
     view.page = SimpleNamespace(show_dialog=shown_dialogs.append, update=Mock())
     cake = Cake("chocolate", "Chocolate", "Bolo", 0, "#F0E2D6")
+    view.controller.cakes = [cake]
 
     card = view._cake_card(cake)
     edit_button = card.content.content.controls[0].content.controls[2].content
@@ -448,7 +473,7 @@ async def test_edit_form_opens_before_inventory_check_finishes():
     shown_dialogs = []
     view = object.__new__(CatalogView)
     view.is_owner = True
-    view.controller = SimpleNamespace(quantities={"chocolate": 0})
+    view.controller = SimpleNamespace(quantities={"chocolate": 0}, cakes=[])
 
     async def check_inventory(_item_type_id):
         await inventory_check.wait()
@@ -457,6 +482,7 @@ async def test_edit_form_opens_before_inventory_check_finishes():
     view.on_check_item_type_inventory = check_inventory
     view.page = SimpleNamespace(show_dialog=shown_dialogs.append, update=Mock())
     cake = Cake("chocolate", "Chocolate", "Bolo", 0, "#F0E2D6")
+    view.controller.cakes = [cake]
 
     opening = asyncio.create_task(view._open_item_type_form(item_type=cake))
     await asyncio.sleep(0)
@@ -473,6 +499,7 @@ async def test_edit_form_opens_before_inventory_check_finishes():
 @pytest.mark.asyncio
 async def test_item_type_form_dismisses_outside_and_clears_edit_state():
     view = object.__new__(CatalogView)
+    view.controller = SimpleNamespace(cakes=[])
     view.on_check_item_type_inventory = AsyncMock(return_value=True)
     view.page = SimpleNamespace(show_dialog=Mock(), update=Mock())
     cake = Cake("chocolate", "Chocolate", "Bolo", 0, "#F0E2D6")
@@ -495,6 +522,7 @@ async def test_catalog_maps_supabase_fields_and_stock():
             {
                 "id": "type-1",
                 "name": "Brigadeiro",
+                "category": "Doces",
                 "description": "Chocolate",
                 "image_url": "https://example.com/brigadeiro.png",
                 "regular_price": 45,
@@ -521,6 +549,7 @@ async def test_catalog_maps_supabase_fields_and_stock():
             promotional_price=39.9,
             is_active=True,
             reserved_stock=2,
+            category="Doces",
         )
     ]
 
@@ -538,6 +567,7 @@ async def test_item_type_creation_sends_prices_and_uses_server_id():
     cake = await controller.create_item_type(
         name="Brigadeiro",
         description="Chocolate",
+        category="Brownies",
         regular_price="45,00",
         promotional_price="39,90",
         is_custom_order_only=False,
@@ -553,6 +583,7 @@ async def test_item_type_creation_sends_prices_and_uses_server_id():
     controller.api_client.create_item_type.assert_awaited_once_with(
         {
             "name": "Brigadeiro",
+            "category": "Brownies",
             "description": "Chocolate",
             "image_url": "https://example.com/image.png",
             "regular_price": 45.0,
@@ -583,6 +614,7 @@ async def test_item_type_update_clears_promotion_on_server():
         item_type_id="type-1",
         name="Brigadeiro",
         description="Chocolate",
+        category="Brownies",
         regular_price="45",
         promotional_price="",
         is_custom_order_only=False,
@@ -596,3 +628,4 @@ async def test_item_type_update_clears_promotion_on_server():
     fields = controller.api_client.update_item_type.await_args.args[1]
     assert fields["regular_price"] == 45.0
     assert fields["promotional_price"] is None
+    assert fields["category"] == "Brownies"

@@ -59,6 +59,12 @@ class ReservationView:
             options=[],
             visible=False,
         )
+        self.category_filter_dropdown = ft.Dropdown(
+            label="Filtrar por categoria",
+            on_select=self._category_filter_changed,
+            options=[],
+            visible=False,
+        )
         self.list_column = ft.Column(
             spacing=12,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -99,7 +105,14 @@ class ReservationView:
                             ],
                             vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         ),
-                        self.filter_dropdown,
+                        ft.Row(
+                            controls=[
+                                self.filter_dropdown,
+                                self.category_filter_dropdown,
+                            ],
+                            spacing=12,
+                            wrap=True,
+                        ),
                         self.list_column,
                     ],
                     spacing=16,
@@ -151,13 +164,43 @@ class ReservationView:
             ],
         ]
         self.filter_dropdown.value = selected_pickup_spot_id or ""
-        if reservations:
-            self.list_column.controls = [
-                self._reservation_card(reservation)
+        categories = sorted(
+            {
+                category
                 for reservation in reservations
-            ]
-        else:
-            self.list_column.controls = [
+                for category in reservation.item_categories
+                if category
+            },
+            key=str.casefold,
+        )
+        if (
+            self.category_filter_dropdown.value
+            and self.category_filter_dropdown.value not in categories
+        ):
+            self.category_filter_dropdown.value = ""
+        self.category_filter_dropdown.visible = bool(categories)
+        self.category_filter_dropdown.options = [
+            ft.DropdownOption(key="", text="Todas as categorias"),
+            *[
+                ft.DropdownOption(key=category, text=category)
+                for category in categories
+            ],
+        ]
+        self._render_reservations()
+        self.page.update()
+
+    def _render_reservations(self) -> None:
+        selected_category = self.category_filter_dropdown.value or ""
+        reservations = [
+            reservation
+            for reservation in self.reservations
+            if not selected_category
+            or selected_category in reservation.item_categories
+        ]
+        self.list_column.controls = (
+            [self._reservation_card(reservation) for reservation in reservations]
+            if reservations
+            else [
                 ft.Container(
                     content=ft.Text(
                         "Nenhuma reserva encontrada.",
@@ -168,7 +211,7 @@ class ReservationView:
                     alignment=ft.Alignment.CENTER,
                 )
             ]
-        self.page.update()
+        )
 
     def _reservation_card(self, reservation: Reservation) -> ft.Control:
         reservation_identifier = reservation.id[:8]
@@ -234,16 +277,21 @@ class ReservationView:
                     size=14,
                 )
             )
-        details.extend(
-            ft.Text(
-                f"{name} · {self._currency(price)}",
-                color=INK,
-                size=14,
+        for index, (name, price) in enumerate(
+            zip(reservation.item_type_names, reservation.unit_prices)
+        ):
+            category = (
+                reservation.item_categories[index]
+                if index < len(reservation.item_categories)
+                else "Outros"
             )
-            for name, price in zip(
-                reservation.item_type_names, reservation.unit_prices
+            details.append(
+                ft.Text(
+                    f"{category} - {name} · {self._currency(price)}",
+                    color=INK,
+                    size=14,
+                )
             )
-        )
         details.extend(
             [
                 ft.Text(
@@ -424,6 +472,13 @@ class ReservationView:
     async def _filter_changed(self, event: ft.Event[ft.Dropdown]) -> None:
         value = event.control.value or ""
         await self.on_filter(value or None)
+
+    def _category_filter_changed(
+        self, event: ft.Event[ft.Dropdown]
+    ) -> None:
+        self.category_filter_dropdown.value = event.control.value or ""
+        self._render_reservations()
+        self.page.update()
 
     @staticmethod
     def _currency(value) -> str:

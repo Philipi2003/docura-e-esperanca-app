@@ -44,6 +44,7 @@ class Reservation:
     completed_at: datetime | None = None
     payment_method: str = "NAO_INFORMADO"
     cash_change_for: Decimal | None = None
+    item_categories: tuple[str, ...] = ()
 
     @property
     def is_active(self) -> bool:
@@ -218,12 +219,14 @@ class ReservationController:
             raise ReservationError("A API retornou uma reserva inválida.")
         item_ids = []
         item_type_names = []
+        item_categories = []
         unit_prices = []
         for item in items:
             if not isinstance(item, dict):
                 raise ReservationError("A API retornou uma reserva inválida.")
             item_ids.append(str(item.get("item_id") or ""))
             item_type_names.append(str(item.get("item_type_name") or ""))
+            item_categories.append(str(item.get("category") or "Outros"))
             unit_prices.append(
                 Decimal(str(item.get("unit_price") or 0)).quantize(
                     Decimal("0.01")
@@ -246,6 +249,7 @@ class ReservationController:
             ),
             item_ids=tuple(item_ids),
             item_type_names=tuple(item_type_names),
+            item_categories=tuple(item_categories),
             unit_prices=tuple(unit_prices),
             total_amount=Decimal(
                 str(document.get("total_amount") or 0)

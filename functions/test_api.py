@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from api import (
     _delete_item,
     _list_item_types,
     _only_fields,
+    _public_catalog,
     _remove_items,
     _reservation_quantities,
     _register_fcm_token,
@@ -249,6 +251,7 @@ def test_item_type_prices_are_required_and_promotion_must_be_lower():
 
     assert str(fields["regular_price"]) == "45.00"
     assert str(fields["promotional_price"]) == "39.90"
+    assert fields["category"] == "Outros"
     with pytest.raises(ApiError, match="menor que o preço normal"):
         _validate_item_type(
             {
@@ -264,6 +267,7 @@ def test_item_type_creation_accepts_the_app_form_payload():
     fields = _validate_item_type(
         {
             "name": "Churros",
+            "category": "Doces típicos",
             "description": "Massa de chocolate com recheio de churros",
             "image_url": "https://example.com/churros.jpg",
             "regular_price": 12,
@@ -275,8 +279,136 @@ def test_item_type_creation_accepts_the_app_form_payload():
     )
 
     assert fields["name"] == "Churros"
+    assert fields["category"] == "Doces típicos"
     assert fields["regular_price"] == 12
     assert fields["image_url"] == "https://example.com/churros.jpg"
+
+
+def test_item_type_category_must_be_nonempty_text():
+    with pytest.raises(ApiError, match="category"):
+        _validate_item_type(
+            {"name": "Chocolate", "category": "  ", "regular_price": 45},
+            partial=False,
+        )
+
+
+def test_public_catalog_includes_category():
+    class Result:
+        def fetchall(self):
+            return [{"id": "type-1", "category": "Brownies", "stock": 2}]
+
+    class Connection:
+        def execute(self, query):
+            assert "t.category" in query
+            return Result()
+
+    assert _public_catalog(Connection()) == [
+        {"id": "type-1", "category": "Brownies", "stock": 2}
+    ]
+
+
+def test_reservation_items_store_category_snapshot():
+    item_type_id = UUID("00000000-0000-0000-0000-000000000001")
+    item_id = UUID("00000000-0000-0000-0000-000000000002")
+    pickup_spot_id = UUID("00000000-0000-0000-0000-000000000003")
+    reservation_id = UUID("00000000-0000-0000-0000-000000000004")
+    now = datetime.now(timezone.utc)
+
+    class Result:
+        def __init__(self, row=None, rows=None):
+            self.row = row
+            self.rows = rows or []
+
+        def fetchone(self):
+            return self.row
+
+        def fetchall(self):
+            return self.rows
+
+    class Connection:
+        def __init__(self):
+            self.inserted_items = []
+
+        def execute(self, query, params=None):
+            if "INSERT INTO public.users" in query:
+                return Result(
+                    {
+                        "id": UUID("00000000-0000-0000-0000-000000000005"),
+                        "name": "Cliente",
+                        "role": "CLIENTE",
+                    }
+                )
+            if "FROM public.pickup_spots" in query:
+                return Result(
+                    {
+                        "id": pickup_spot_id,
+                        "name": "Loja",
+                        "address": "Rua A",
+                        "window_start": now + timedelta(days=1),
+                        "window_end": now + timedelta(days=1, hours=4),
+                        "is_active": True,
+                        "deleted_at": None,
+                    }
+                )
+            if "FROM public.item_types" in query:
+                return Result(
+                    {
+                        "id": item_type_id,
+                        "name": "Brownie",
+                        "category": "Brownies",
+                        "is_active": True,
+                        "is_custom_order_only": False,
+                        "regular_price": Decimal("12.00"),
+                        "promotional_price": None,
+                    }
+                )
+            if "FROM public.items" in query and query.lstrip().startswith("SELECT"):
+                return Result(rows=[{"id": item_id}])
+            if "UPDATE public.items" in query:
+                return Result(rows=[{"id": item_id}])
+            if "INSERT INTO public.reservations" in query:
+                return Result(
+                    {
+                        "id": reservation_id,
+                        "user_id": UUID(
+                            "00000000-0000-0000-0000-000000000005"
+                        ),
+                        "pickup_spot_id": pickup_spot_id,
+                        "sale_type": "PROMOCAO",
+                        "status": "ATIVA",
+                        "payment_method": "NAO_INFORMADO",
+                        "cash_change_for": None,
+                        "created_at": now,
+                    }
+                )
+            if "FROM public.reservations AS r" in query:
+                return Result(rows=[{"id": reservation_id, "items": []}])
+            raise AssertionError(f"Unexpected query: {query}")
+
+        def cursor(self):
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def executemany(self, query, rows):
+            assert "category_snapshot" in query
+            self.inserted_items = list(rows)
+
+    connection = Connection()
+    _create_reservation(
+        connection,
+        {"uid": "client-uid", "email": "cliente@example.com"},
+        {
+            "pickup_spot_id": str(pickup_spot_id),
+            "items": [{"item_type_id": str(item_type_id), "quantity": 1}],
+        },
+    )
+
+    assert connection.inserted_items[0][4] == "Brownies"
 
 
 def test_unknown_fields_are_named_in_the_validation_error():

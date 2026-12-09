@@ -34,6 +34,7 @@ def test_reservation_card_uses_fluid_width_and_wraps_header_on_mobile():
         pickup_departure_at=None,
         item_ids=("item-1",),
         item_type_names=("Sabor de bolo",),
+        item_categories=("Brownies",),
         unit_prices=(Decimal("10.00"),),
         total_amount=Decimal("10.00"),
         sale_type="NORMAL",
@@ -72,6 +73,11 @@ def test_reservation_card_uses_fluid_width_and_wraps_header_on_mobile():
     )
     assert any(
         control.value == "Troco para: R$ 50,00"
+        for control in card.content.controls
+        if isinstance(control, ft.Text)
+    )
+    assert any(
+        control.value == "Brownies - Sabor de bolo · R$ 10,00"
         for control in card.content.controls
         if isinstance(control, ft.Text)
     )
@@ -285,12 +291,14 @@ async def test_reservation_sends_multiple_flavors_in_one_request():
                     "item_id": "unit-1",
                     "item_type_id": "type-1",
                     "item_type_name": "Brigadeiro",
+                    "category": "Brownies",
                     "unit_price": 39.9,
                 },
                 {
                     "item_id": "unit-2",
                     "item_type_id": "type-2",
                     "item_type_name": "Morango",
+                    "category": "Doces finos",
                     "unit_price": 45,
                 },
             ],
@@ -313,6 +321,7 @@ async def test_reservation_sends_multiple_flavors_in_one_request():
 
     assert reservation.total_amount == Decimal("84.90")
     assert reservation.item_ids == ("unit-1", "unit-2")
+    assert reservation.item_categories == ("Brownies", "Doces finos")
     controller.api_client.create_reservation.assert_awaited_once_with(
         {
             "pickup_spot_id": "spot-1",
@@ -327,6 +336,71 @@ async def test_reservation_sends_multiple_flavors_in_one_request():
     )
     assert reservation.payment_method == "DINHEIRO"
     assert reservation.cash_change_for == Decimal("100.00")
+
+
+def test_reservation_category_filter_keeps_reservations_with_matching_items():
+    page = SimpleNamespace(update=Mock())
+    view = ReservationView(
+        page,
+        on_back=Mock(),
+        on_cancel=AsyncMock(),
+        on_complete=AsyncMock(),
+        on_delete=AsyncMock(),
+        on_filter=AsyncMock(),
+        on_refresh=AsyncMock(),
+        on_message=Mock(),
+    )
+    view._reservation_card = lambda reservation: reservation.id
+    reservations = [
+        Reservation(
+            id="brownie-reservation",
+            user_id="user-1",
+            user_name="Cliente",
+            pickup_spot_id="spot-1",
+            pickup_spot_name="Loja",
+            pickup_spot_address="Rua A",
+            pickup_arrival_at=None,
+            pickup_departure_at=None,
+            item_ids=("item-1",),
+            item_type_names=("Brownie",),
+            unit_prices=(Decimal("10.00"),),
+            total_amount=Decimal("10.00"),
+            sale_type="NORMAL",
+            status="ATIVA",
+            created_at=None,
+            item_categories=("Brownies",),
+        ),
+        Reservation(
+            id="cookie-reservation",
+            user_id="user-1",
+            user_name="Cliente",
+            pickup_spot_id="spot-1",
+            pickup_spot_name="Loja",
+            pickup_spot_address="Rua A",
+            pickup_arrival_at=None,
+            pickup_departure_at=None,
+            item_ids=("item-2",),
+            item_type_names=("Cookie",),
+            unit_prices=(Decimal("10.00"),),
+            total_amount=Decimal("10.00"),
+            sale_type="NORMAL",
+            status="ATIVA",
+            created_at=None,
+            item_categories=("Cookies",),
+        ),
+    ]
+
+    view.set_reservations(
+        reservations,
+        is_owner=False,
+        pickup_spots=[],
+        selected_pickup_spot_id=None,
+    )
+    view._category_filter_changed(
+        SimpleNamespace(control=SimpleNamespace(value="Brownies"))
+    )
+
+    assert view.list_column.controls == ["brownie-reservation"]
 
 
 @pytest.mark.asyncio

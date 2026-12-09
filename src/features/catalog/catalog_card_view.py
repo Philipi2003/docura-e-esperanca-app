@@ -173,6 +173,12 @@ class CatalogCardView:
                                     color=INK,
                                 ),
                                 ft.Text(
+                                    cake.category,
+                                    size=12,
+                                    color=ACCENT,
+                                    weight=ft.FontWeight.W_600,
+                                ),
+                                ft.Text(
                                     cake.description,
                                     size=13,
                                     color=MUTED,
@@ -197,7 +203,7 @@ class CatalogCardView:
                 border=ft.Border.all(1, BORDER),
                 border_radius=20,
                 padding=14,
-                height=440 if self.is_owner else 366,
+                height=460 if self.is_owner else 386,
                 shadow=ft.BoxShadow(
                     blur_radius=18,
                     color="#12000000",

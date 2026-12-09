@@ -34,6 +34,7 @@ def parse_catalog_response(payload: Any) -> list[Cake]:
         description = item.get("description")
         stock = item.get("stock")
         image_url = item.get("image_url")
+        category = item.get("category", "Outros")
         if (
             not isinstance(cake_id, str)
             or not cake_id
@@ -45,6 +46,7 @@ def parse_catalog_response(payload: Any) -> list[Cake]:
             or not isinstance(stock, int)
             or stock < 0
             or (image_url is not None and not isinstance(image_url, str))
+            or not isinstance(category, str)
         ):
             raise CatalogApiError("A resposta do catálogo contém dados inválidos.")
 
@@ -57,6 +59,7 @@ def parse_catalog_response(payload: Any) -> list[Cake]:
                 stock=stock,
                 color=CAKE_COLORS[index % len(CAKE_COLORS)],
                 image_url=image_url.strip() or None if image_url else None,
+                category=category.strip() or "Outros",
             )
         )
 

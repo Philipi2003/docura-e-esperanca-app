@@ -31,6 +31,8 @@ from features.pickup_spots.pickup_spots_logic import (
     PickupSpotController,
 )
 
+NEW_CATEGORY_OPTION = "__new_category_option__"
+
 
 class CatalogView:
     def __init__(
@@ -77,6 +79,8 @@ class CatalogView:
         self.editing_item_type: Cake | None = None
         self.item_type_name: ft.TextField | None = None
         self.item_type_description: ft.TextField | None = None
+        self.item_type_category: ft.Dropdown | None = None
+        self.item_type_new_category: ft.TextField | None = None
         self.item_type_regular_price: ft.TextField | None = None
         self.item_type_promotional_price: ft.TextField | None = None
         self.item_type_image_label: ft.Text | None = None
@@ -135,6 +139,12 @@ class CatalogView:
             color=MUTED,
         )
         self.results_label = ft.Text(color=MUTED, size=13)
+        self.category_filter = ft.Dropdown(
+            label="Filtrar por categoria",
+            options=[],
+            visible=False,
+            on_select=self._category_filter_changed,
+        )
         self.selection_label = ft.Text(
             color=ACCENT, size=13, weight=ft.FontWeight.W_600, visible=False
         )
@@ -429,6 +439,7 @@ class CatalogView:
                         spacing=8,
                         scroll=ft.ScrollMode.AUTO,
                     ),
+                    self.category_filter,
                     self.results_label,
                     self.catalog_grid,
                 ],
@@ -840,6 +851,31 @@ class CatalogView:
             max_lines=4,
             border_radius=12,
         )
+        categories = sorted(
+            {cake.category for cake in self.controller.cakes if cake.category},
+            key=str.casefold,
+        )
+        self.item_type_category = ft.Dropdown(
+            label="Categoria",
+            value=item_type.category if item_type else "",
+            options=[
+                *[
+                    ft.DropdownOption(key=category, text=category)
+                    for category in categories
+                ],
+                ft.DropdownOption(
+                    key=NEW_CATEGORY_OPTION,
+                    text="Nova categoria...",
+                ),
+            ],
+            on_select=self._item_type_category_changed,
+        )
+        self.item_type_new_category = ft.TextField(
+            label="Nome da nova categoria",
+            max_length=80,
+            visible=False,
+            border_radius=12,
+        )
         self.item_type_regular_price = ft.TextField(
             label="Preço normal (R$)",
             hint_text="Ex.: 45,00",
@@ -902,6 +938,8 @@ class CatalogView:
                 controls=[
                     self.item_type_name,
                     self.item_type_description,
+                    self.item_type_category,
+                    self.item_type_new_category,
                     self.item_type_regular_price,
                     self.item_type_promotional_price,
                     ft.Row(
@@ -1014,6 +1052,8 @@ class CatalogView:
         if (
             self.item_type_name is None
             or self.item_type_description is None
+            or self.item_type_category is None
+            or self.item_type_new_category is None
             or self.item_type_regular_price is None
             or self.item_type_promotional_price is None
             or self.item_type_custom_order is None
@@ -1025,6 +1065,22 @@ class CatalogView:
         if not name:
             self.on_message("Informe o nome do sabor.")
             return
+        selected_category = self.item_type_category.value or ""
+        if selected_category == NEW_CATEGORY_OPTION:
+            category = (self.item_type_new_category.value or "").strip()
+            if not category:
+                self.on_message("Informe o nome da nova categoria.")
+                return
+            existing_categories = {
+                cake.category.casefold(): cake.category
+                for cake in self.controller.cakes
+            }
+            category = existing_categories.get(category.casefold(), category)
+        else:
+            category = selected_category.strip()
+        if not category:
+            self.on_message("Selecione ou informe uma categoria.")
+            return
 
         if self.item_type_submit_button is not None:
             self.item_type_submit_button.disabled = True
@@ -1034,6 +1090,7 @@ class CatalogView:
             values = {
                 "name": name,
                 "description": self.item_type_description.value or "",
+                "category": category,
                 "regular_price": self.item_type_regular_price.value or "",
                 "promotional_price": self.item_type_promotional_price.value or "",
                 "is_custom_order_only": bool(self.item_type_custom_order.value),
@@ -1115,6 +1172,22 @@ class CatalogView:
     def _choose_filter(self, value: str) -> None:
         self.controller.set_filter(value)
         self.refresh()
+        self.page.update()
+
+    def _category_filter_changed(self, event: ft.Event[ft.Dropdown]) -> None:
+        self.controller.set_category_filter(event.control.value)
+        self.refresh()
+        self.page.update()
+
+    def _item_type_category_changed(
+        self, event: ft.Event[ft.Dropdown]
+    ) -> None:
+        if self.item_type_new_category is None:
+            return
+        self.item_type_new_category.visible = (
+            event.control.value == NEW_CATEGORY_OPTION
+        )
+        self.item_type_new_category.value = ""
         self.page.update()
 
     def _search_changed(self, event: ft.Event[ft.TextField]) -> None:
@@ -1312,6 +1385,24 @@ class CatalogView:
         self.page.update()
 
     def refresh(self) -> None:
+        categories = sorted(
+            {cake.category for cake in self.controller.cakes if cake.category},
+            key=str.casefold,
+        )
+        if (
+            self.controller.active_category is not None
+            and self.controller.active_category not in categories
+        ):
+            self.controller.set_category_filter(None)
+        self.category_filter.options = [
+            ft.DropdownOption(key="", text="Todas as categorias"),
+            *[
+                ft.DropdownOption(key=category, text=category)
+                for category in categories
+            ],
+        ]
+        self.category_filter.value = self.controller.active_category or ""
+        self.category_filter.visible = bool(categories)
         cakes = self.controller.filtered_cakes
         self.catalog_grid.controls = [
             self._cake_card(cake) for cake in cakes
