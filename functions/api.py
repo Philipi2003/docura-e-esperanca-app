@@ -404,7 +404,8 @@ def _reservation_rows(
                COALESCE(r.pickup_window_start_snapshot, p.window_start) AS window_start,
                COALESCE(r.pickup_window_end_snapshot, p.window_end) AS window_end,
                r.sale_type, r.status, r.cancelled_by, r.cancelled_at,
-               r.completed_at, r.created_at,
+               r.completed_at, r.created_at, r.payment_method,
+               r.cash_change_for,
                SUM(ri.unit_price_snapshot) AS total_amount,
                COALESCE(
                    json_agg(
@@ -463,12 +464,77 @@ def _reservation_quantities(raw_items: Any) -> dict[UUID, int]:
     return quantities
 
 
+def _payment_details(
+    payload: dict[str, Any],
+) -> tuple[str, Decimal | None]:
+    payment_method = payload.get("payment_method", "NAO_INFORMADO")
+    if not isinstance(payment_method, str) or payment_method not in {
+        "PIX",
+        "DINHEIRO",
+        "CARTAO",
+        "NAO_INFORMADO",
+    }:
+        raise ApiError(
+            400,
+            "invalid_payment_method",
+            "Selecione uma forma de pagamento válida.",
+        )
+
+    raw_change = payload.get("cash_change_for")
+    if payment_method != "DINHEIRO":
+        if raw_change is not None:
+            raise ApiError(
+                400,
+                "invalid_cash_change",
+                "O valor para troco só pode ser informado para pagamento em dinheiro.",
+            )
+        return payment_method, None
+
+    if raw_change is None:
+        return payment_method, None
+    change_amount = _price(raw_change, "cash_change_for")
+    if Decimal(str(raw_change)) != change_amount:
+        raise ApiError(
+            400,
+            "invalid_cash_change",
+            "Informe o valor para troco com no máximo duas casas decimais.",
+        )
+    if change_amount > Decimal("99999999.99"):
+        raise ApiError(
+            400,
+            "invalid_cash_change",
+            "O valor para troco excede o limite permitido.",
+        )
+    return payment_method, change_amount
+
+
+def _validate_cash_change(
+    payment_method: str,
+    cash_change_for: Decimal | None,
+    total_amount: Decimal,
+) -> None:
+    if (
+        payment_method == "DINHEIRO"
+        and cash_change_for is not None
+        and cash_change_for <= total_amount
+    ):
+        raise ApiError(
+            400,
+            "invalid_cash_change",
+            "O valor para troco precisa ser maior que o total da reserva.",
+        )
+
+
 def _create_reservation(
     connection: psycopg.Connection,
     claims: dict[str, Any],
     payload: dict[str, Any],
 ) -> dict[str, Any]:
-    _only_fields(payload, {"pickup_spot_id", "items"})
+    _only_fields(
+        payload,
+        {"pickup_spot_id", "items", "payment_method", "cash_change_for"},
+    )
+    payment_method, cash_change_for = _payment_details(payload)
     pickup_spot_id = _uuid(payload.get("pickup_spot_id"), "pickup_spot_id")
     quantities = _reservation_quantities(payload.get("items"))
 
@@ -560,16 +626,21 @@ def _create_reservation(
         )
 
     sale_type = "NORMAL" if profile["role"] == "DONO" else "PROMOCAO"
+    total_amount = sum(
+        (item["unit_price"] for item in reserved_items), Decimal("0.00")
+    )
+    _validate_cash_change(payment_method, cash_change_for, total_amount)
     reservation = connection.execute(
         """
         INSERT INTO public.reservations (
             user_id, pickup_spot_id, user_name_snapshot,
             pickup_spot_name_snapshot, pickup_spot_address_snapshot,
             pickup_window_start_snapshot, pickup_window_end_snapshot,
-            sale_type, status
+            sale_type, status, payment_method, cash_change_for
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'ATIVA')
-        RETURNING id, user_id, pickup_spot_id, sale_type, status, created_at
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'ATIVA', %s, %s)
+        RETURNING id, user_id, pickup_spot_id, sale_type, status,
+                  payment_method, cash_change_for, created_at
         """,
         (
             profile["id"],
@@ -580,6 +651,8 @@ def _create_reservation(
             pickup_spot["window_start"],
             pickup_spot["window_end"],
             sale_type,
+            payment_method,
+            cash_change_for,
         ),
     ).fetchone()
     with connection.cursor() as cursor:

@@ -80,6 +80,12 @@ CREATE TABLE IF NOT EXISTS public.reservations (
     pickup_window_end_snapshot timestamptz NOT NULL,
     sale_type text NOT NULL
         CHECK (sale_type IN ('PROMOCAO', 'NORMAL')),
+    payment_method text NOT NULL DEFAULT 'NAO_INFORMADO'
+        CHECK (payment_method IN ('PIX', 'DINHEIRO', 'CARTAO', 'NAO_INFORMADO')),
+    cash_change_for numeric(10, 2)
+        CHECK (cash_change_for IS NULL OR cash_change_for > 0),
+    CONSTRAINT reservations_cash_change_method_check
+        CHECK (cash_change_for IS NULL OR payment_method = 'DINHEIRO'),
     status text NOT NULL DEFAULT 'ATIVA'
         CHECK (status IN ('ATIVA', 'CONCLUIDA', 'CANCELADA')),
     cancelled_by text

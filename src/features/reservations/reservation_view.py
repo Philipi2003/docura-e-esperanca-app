@@ -12,7 +12,10 @@ from app_config import (
 )
 from contact_links import whatsapp_icon, whatsapp_link
 from features.pickup_spots.pickup_spots_logic import LOCAL_TIMEZONE, PickupSpot
-from features.reservations.reservation_logic import Reservation
+from features.reservations.reservation_logic import (
+    PAYMENT_METHOD_LABELS,
+    Reservation,
+)
 from firebase_rest import FirebaseRestError
 
 
@@ -176,6 +179,10 @@ class ReservationView:
             if reservation.status == "CANCELADA"
             else MUTED
         )
+        payment_method_label = PAYMENT_METHOD_LABELS.get(
+            reservation.payment_method,
+            PAYMENT_METHOD_LABELS["NAO_INFORMADO"],
+        )
         details = [
             ft.Text(
                 f"Local: {reservation.pickup_spot_name}",
@@ -194,6 +201,28 @@ class ReservationView:
                 else "Reserva promocional",
                 color=MUTED,
                 size=13,
+            ),
+            *(
+                [
+                    ft.Text(
+                        f"Pagamento: {payment_method_label}",
+                        color=MUTED,
+                        size=13,
+                    )
+                ]
+                if reservation.payment_method != "NAO_INFORMADO"
+                else []
+            ),
+            *(
+                [
+                    ft.Text(
+                        f"Troco para: {self._currency(reservation.cash_change_for)}",
+                        color=MUTED,
+                        size=13,
+                    )
+                ]
+                if reservation.cash_change_for is not None
+                else []
             ),
             ft.Divider(height=1, color=BORDER),
         ]

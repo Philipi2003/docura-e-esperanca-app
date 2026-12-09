@@ -10,6 +10,12 @@ from docura_api import DocuraApiClient
 RESERVATION_ACTIVE = "ATIVA"
 RESERVATION_CANCELLED = "CANCELADA"
 RESERVATION_COMPLETED = "CONCLUIDA"
+PAYMENT_METHOD_LABELS = {
+    "PIX": "Pix",
+    "DINHEIRO": "Dinheiro",
+    "CARTAO": "Cartão (crédito ou débito)",
+    "NAO_INFORMADO": "Não informada",
+}
 
 
 class ReservationError(ValueError):
@@ -36,6 +42,8 @@ class Reservation:
     cancelled_by: str | None = None
     cancelled_at: datetime | None = None
     completed_at: datetime | None = None
+    payment_method: str = "NAO_INFORMADO"
+    cash_change_for: Decimal | None = None
 
     @property
     def is_active(self) -> bool:
@@ -95,11 +103,28 @@ class ReservationController:
         quantities: dict[str, int],
         pickup_spot_id: str,
         id_token: str,
+        payment_method: str,
+        cash_change_for: Decimal | None = None,
     ) -> Reservation:
         if not id_token:
             raise ReservationError("Entre na sua conta para reservar bolos.")
         if not pickup_spot_id:
             raise ReservationError("Selecione um local de retirada.")
+        if not isinstance(payment_method, str) or payment_method not in {
+            "PIX",
+            "DINHEIRO",
+            "CARTAO",
+            "NAO_INFORMADO",
+        }:
+            raise ReservationError("Selecione uma forma de pagamento válida.")
+        if payment_method != "DINHEIRO" and cash_change_for is not None:
+            raise ReservationError(
+                "O valor para troco só pode ser informado para pagamento em dinheiro."
+            )
+        if cash_change_for is not None and (
+            not cash_change_for.is_finite() or cash_change_for <= 0
+        ):
+            raise ReservationError("Informe um valor válido para o troco.")
         selected = {
             item_type_id: quantity
             for item_type_id, quantity in quantities.items()
@@ -112,6 +137,10 @@ class ReservationController:
 
         payload = {
             "pickup_spot_id": pickup_spot_id,
+            "payment_method": payment_method,
+            "cash_change_for": (
+                float(cash_change_for) if cash_change_for is not None else None
+            ),
             "items": [
                 {"item_type_id": item_type_id, "quantity": quantity}
                 for item_type_id, quantity in selected.items()
@@ -232,6 +261,16 @@ class ReservationController:
             ),
             completed_at=ReservationController._timestamp(
                 document.get("completed_at")
+            ),
+            payment_method=str(
+                document.get("payment_method") or "NAO_INFORMADO"
+            ),
+            cash_change_for=(
+                Decimal(str(document["cash_change_for"])).quantize(
+                    Decimal("0.01")
+                )
+                if document.get("cash_change_for") is not None
+                else None
             ),
         )
 

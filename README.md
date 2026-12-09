@@ -106,6 +106,11 @@ Para um banco criado pela versão anterior, revise e aplique `context/migration_
 
 Para habilitar notificações neste banco, execute também `context/migration_supabase_notifications.sql` no SQL Editor do Supabase. Ela cria a tabela privada de tokens FCM; a Function registra e envia notificações sem expor tokens ao cliente.
 
+Para registrar a forma de pagamento nas reservas existentes, execute
+`context/migration_supabase_reservation_payment.sql` no SQL Editor do Supabase
+antes de publicar a nova versão da Function. Reservas antigas ficam marcadas
+como “Não informada”.
+
 Regras importantes:
 
 - Estoque individual é separado do tipo de produto.
@@ -205,3 +210,13 @@ Eventos enviados:
 - novo sabor ativo e novas unidades para clientes que ativaram notificações.
 
 Depois de aplicar a migração do Supabase e cadastrar `FCM_VAPID_KEY` no `.env` local e nas Actions variables do GitHub, publique a Function e o Hosting. A chave VAPID é pública; não use a chave privada da conta de serviço no cliente.
+
+## Pagamento da reserva
+
+Ao confirmar uma reserva, o cliente escolhe Pix, dinheiro ou cartão (crédito ou
+débito). Para dinheiro, pode informar opcionalmente “troco para” com o valor da
+nota (por exemplo, R$ 50,00); esse valor precisa ser maior que o total da
+reserva. A forma escolhida e o troco solicitado aparecem nos detalhes da
+reserva para o cliente e para o dono. Essa pergunta aparece somente quando um
+cliente faz a reserva; reservas criadas pelo dono não solicitam forma de
+pagamento.
