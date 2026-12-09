@@ -39,6 +39,8 @@ def test_reservation_card_uses_fluid_width_and_wraps_header_on_mobile():
         sale_type="NORMAL",
         status="ATIVA",
         created_at=None,
+        payment_method="DINHEIRO",
+        cash_change_for=Decimal("50.00"),
     )
 
     view.set_reservations(
@@ -63,6 +65,16 @@ def test_reservation_card_uses_fluid_width_and_wraps_header_on_mobile():
     assert contact_button.content.controls[0].semantics_label == "WhatsApp"
     assert contact_button.content.controls[1].value == "Entrar em contato"
     assert header.controls[0].content.value == "Reserva #a401bda7"
+    assert any(
+        control.value == "Pagamento: Dinheiro"
+        for control in card.content.controls
+        if isinstance(control, ft.Text)
+    )
+    assert any(
+        control.value == "Troco para: R$ 50,00"
+        for control in card.content.controls
+        if isinstance(control, ft.Text)
+    )
     assert contact_button.url == whatsapp_link(
         "Olá! Sou o cliente da reserva a401bda7 "
         "e gostaria de obter algumas informações."
@@ -101,6 +113,11 @@ def test_reservation_contact_falls_back_when_identifier_is_missing():
 
     card = view._reservation_card(reservation)
     contact_button = card.content.controls[-1].controls[0]
+    assert not any(
+        isinstance(control, ft.Text)
+        and control.value.startswith("Pagamento:")
+        for control in card.content.controls
+    )
     assert contact_button.url == whatsapp_link(
         "Olá! Gostaria de obter algumas informações sobre minha reserva."
     )
@@ -128,7 +145,68 @@ async def test_reserving_multiple_flavors_creates_one_reservation():
         owner_reserve_button=SimpleNamespace(disabled=False),
         refresh=Mock(),
     )
-    app.page = SimpleNamespace(update=Mock())
+    app.page = SimpleNamespace(
+        update=Mock(),
+        show_dialog=Mock(),
+        pop_dialog=Mock(),
+    )
+    app.is_creating_reservation = False
+    app.reservation_controller = SimpleNamespace(
+        create_reservation=AsyncMock(
+            return_value=SimpleNamespace(total_amount=Decimal("45.00"))
+        )
+    )
+    app.load_database_item_types = AsyncMock()
+    app.show_notice = Mock()
+    app.show_message = Mock()
+    app.open_reservations = AsyncMock()
+
+    await app.start_reservation()
+    dialog = app.page.show_dialog.call_args.args[0]
+    dialog.content.controls[0].value = "PIX"
+    await dialog.actions[1].on_click(None)
+
+    calls = app.reservation_controller.create_reservation.await_args_list
+    assert [call.kwargs["quantities"] for call in calls] == [
+        {"chocolate": 2, "morango": 1},
+    ]
+    assert calls[0].kwargs["payment_method"] == "PIX"
+    assert calls[0].kwargs["cash_change_for"] is None
+    assert app.catalog_controller.quantities == {
+        "chocolate": 0,
+        "morango": 0,
+    }
+    app.show_notice.assert_called_once_with(
+        "1 reserva criada. Valor a pagar: R$ 45,00"
+    )
+    app.open_reservations.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_owner_reservation_skips_payment_question():
+    app = object.__new__(DocuraEsperancaApplication)
+    app.auth_controller = SimpleNamespace(
+        is_authenticated=True,
+        is_owner=True,
+        id_token="owner-token",
+        user_id="owner-1",
+    )
+    app.pickup_spot_controller = SimpleNamespace(
+        selected_pickup_spot=SimpleNamespace(id="centro")
+    )
+    app.catalog_controller = SimpleNamespace(
+        quantities={"chocolate": 1},
+        cakes=[SimpleNamespace(id="chocolate")],
+    )
+    app.catalog_view = SimpleNamespace(
+        reserve_button=SimpleNamespace(disabled=False),
+        owner_reserve_button=SimpleNamespace(disabled=False),
+        refresh=Mock(),
+    )
+    app.page = SimpleNamespace(
+        update=Mock(),
+        show_dialog=Mock(),
+    )
     app.is_creating_reservation = False
     app.reservation_controller = SimpleNamespace(
         create_reservation=AsyncMock(
@@ -142,18 +220,51 @@ async def test_reserving_multiple_flavors_creates_one_reservation():
 
     await app.start_reservation()
 
-    calls = app.reservation_controller.create_reservation.await_args_list
-    assert [call.kwargs["quantities"] for call in calls] == [
-        {"chocolate": 2, "morango": 1},
-    ]
-    assert app.catalog_controller.quantities == {
-        "chocolate": 0,
-        "morango": 0,
-    }
-    app.show_notice.assert_called_once_with(
-        "1 reserva criada. Valor a pagar: R$ 45,00"
+    app.page.show_dialog.assert_not_called()
+    app.reservation_controller.create_reservation.assert_awaited_once()
+    call = app.reservation_controller.create_reservation.await_args
+    assert call.kwargs["payment_method"] == "NAO_INFORMADO"
+    assert call.kwargs["cash_change_for"] is None
+
+
+@pytest.mark.asyncio
+async def test_reservation_payment_dialog_requires_change_above_total():
+    app = object.__new__(DocuraEsperancaApplication)
+    app.auth_controller = SimpleNamespace(is_owner=False)
+    app.catalog_controller = SimpleNamespace(
+        cakes=[
+            SimpleNamespace(
+                id="chocolate",
+                regular_price=50,
+                promotional_price=45,
+            )
+        ]
     )
-    app.open_reservations.assert_awaited_once()
+    app.page = SimpleNamespace(
+        update=Mock(),
+        show_dialog=Mock(),
+        pop_dialog=Mock(),
+    )
+    app._submit_reservation = AsyncMock()
+
+    app._show_reservation_payment_dialog(
+        "spot-1",
+        {"chocolate": 1},
+    )
+    dialog = app.page.show_dialog.call_args.args[0]
+    payment_method, cash_change_for = dialog.content.controls[:2]
+    payment_method.value = "DINHEIRO"
+    payment_method.on_select(SimpleNamespace(control=payment_method))
+    assert cash_change_for.visible
+    cash_change_for.value = "45,00"
+
+    await dialog.actions[1].on_click(None)
+
+    app.page.pop_dialog.assert_not_called()
+    app._submit_reservation.assert_not_awaited()
+    assert dialog.content.controls[-1].value == (
+        "O valor para troco precisa ser maior que o total da reserva."
+    )
 
 
 @pytest.mark.asyncio
@@ -186,6 +297,8 @@ async def test_reservation_sends_multiple_flavors_in_one_request():
             "total_amount": 84.9,
             "sale_type": "PROMOCAO",
             "status": "ATIVA",
+            "payment_method": "DINHEIRO",
+            "cash_change_for": 100,
             "created_at": "2099-11-30T12:00:00+00:00",
         }
     )
@@ -194,6 +307,8 @@ async def test_reservation_sends_multiple_flavors_in_one_request():
         quantities={"type-1": 2, "type-2": 1},
         pickup_spot_id="spot-1",
         id_token="firebase-token",
+        payment_method="DINHEIRO",
+        cash_change_for=Decimal("100.00"),
     )
 
     assert reservation.total_amount == Decimal("84.90")
@@ -201,6 +316,8 @@ async def test_reservation_sends_multiple_flavors_in_one_request():
     controller.api_client.create_reservation.assert_awaited_once_with(
         {
             "pickup_spot_id": "spot-1",
+            "payment_method": "DINHEIRO",
+            "cash_change_for": 100.0,
             "items": [
                 {"item_type_id": "type-1", "quantity": 2},
                 {"item_type_id": "type-2", "quantity": 1},
@@ -208,6 +325,33 @@ async def test_reservation_sends_multiple_flavors_in_one_request():
         },
         "firebase-token",
     )
+    assert reservation.payment_method == "DINHEIRO"
+    assert reservation.cash_change_for == Decimal("100.00")
+
+
+@pytest.mark.asyncio
+async def test_owner_reservation_can_store_payment_as_not_provided():
+    controller = ReservationController()
+    controller.api_client.create_reservation = AsyncMock(
+        return_value={
+            "id": "reservation-1",
+            "items": [],
+            "total_amount": 0,
+            "payment_method": "NAO_INFORMADO",
+            "cash_change_for": None,
+        }
+    )
+
+    await controller.create_reservation(
+        quantities={"type-1": 1},
+        pickup_spot_id="spot-1",
+        id_token="owner-token",
+        payment_method="NAO_INFORMADO",
+    )
+
+    payload = controller.api_client.create_reservation.await_args.args[0]
+    assert payload["payment_method"] == "NAO_INFORMADO"
+    assert payload["cash_change_for"] is None
 
 
 @pytest.mark.asyncio

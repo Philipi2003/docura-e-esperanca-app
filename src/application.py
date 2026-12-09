@@ -1,8 +1,10 @@
 import json
+from decimal import Decimal, InvalidOperation
 
 import flet as ft
 
 from app_config import (
+    ACCENT,
     FCM_VAPID_KEY,
     INK,
     MUTED,
@@ -675,13 +677,164 @@ class DocuraEsperancaApplication:
         if self.is_creating_reservation:
             return
 
+        if self.auth_controller.is_owner:
+            await self._submit_reservation(
+                pickup_spot.id,
+                quantities,
+                "NAO_INFORMADO",
+                None,
+            )
+            return
+
+        self._show_reservation_payment_dialog(pickup_spot.id, quantities)
+
+    def _show_reservation_payment_dialog(
+        self, pickup_spot_id: str, quantities: dict[str, int]
+    ) -> None:
+        payment_method = ft.Dropdown(
+            label="Forma de pagamento",
+            hint_text="Selecione como pretende pagar",
+            options=[
+                ft.DropdownOption(key="PIX", text="Pix"),
+                ft.DropdownOption(key="DINHEIRO", text="Dinheiro"),
+                ft.DropdownOption(
+                    key="CARTAO", text="Cartão (crédito ou débito)"
+                ),
+            ],
+        )
+        cash_change_for = ft.TextField(
+            label="Troco para quanto? (opcional)",
+            hint_text="Ex.: 50,00",
+            keyboard_type=ft.KeyboardType.NUMBER,
+            visible=False,
+        )
+        cash_change_hint = ft.Text(
+            "Informe o valor da nota para prepararmos o troco.",
+            color=MUTED,
+            size=12,
+            visible=False,
+        )
+        error_message = ft.Text(color=ACCENT, visible=False)
+
+        def update_payment_fields(event: ft.Event[ft.Dropdown]) -> None:
+            is_cash = event.control.value == "DINHEIRO"
+            cash_change_for.visible = is_cash
+            cash_change_hint.visible = is_cash
+            error_message.visible = False
+            self.page.update()
+
+        payment_method.on_select = update_payment_fields
+
+        async def confirm_reservation(_=None) -> None:
+            selected_method = payment_method.value
+            if selected_method not in {"PIX", "DINHEIRO", "CARTAO"}:
+                error_message.value = "Selecione uma forma de pagamento."
+                error_message.visible = True
+                self.page.update()
+                return
+
+            change_amount = None
+            if selected_method == "DINHEIRO" and cash_change_for.value:
+                try:
+                    raw_change_amount = Decimal(
+                        cash_change_for.value.strip().replace(",", ".")
+                    )
+                    change_amount = raw_change_amount.quantize(Decimal("0.01"))
+                except (InvalidOperation, ValueError):
+                    error_message.value = "Informe um valor válido para o troco."
+                    error_message.visible = True
+                    self.page.update()
+                    return
+
+                estimated_total = self._estimated_reservation_total(quantities)
+                if (
+                    not change_amount.is_finite()
+                    or raw_change_amount != change_amount
+                    or change_amount <= 0
+                    or (
+                        estimated_total is not None
+                        and change_amount <= estimated_total
+                    )
+                ):
+                    error_message.value = (
+                        "O valor para troco precisa ser maior que o total da reserva."
+                    )
+                    error_message.visible = True
+                    self.page.update()
+                    return
+
+            self.page.pop_dialog()
+            await self._submit_reservation(
+                pickup_spot_id,
+                quantities,
+                selected_method,
+                change_amount,
+            )
+
+        self.page.show_dialog(
+            ft.AlertDialog(
+                modal=True,
+                title=ft.Text("Forma de pagamento"),
+                content=ft.Column(
+                    controls=[
+                        payment_method,
+                        cash_change_for,
+                        cash_change_hint,
+                        error_message,
+                    ],
+                    tight=True,
+                    spacing=12,
+                ),
+                actions=[
+                    ft.TextButton(
+                        "Voltar",
+                        on_click=lambda _: self.page.pop_dialog(),
+                    ),
+                    ft.FilledButton(
+                        "Confirmar reserva",
+                        on_click=confirm_reservation,
+                    ),
+                ],
+                actions_alignment=ft.MainAxisAlignment.END,
+            )
+        )
+
+    def _estimated_reservation_total(
+        self, quantities: dict[str, int]
+    ) -> Decimal | None:
+        cakes = {cake.id: cake for cake in self.catalog_controller.cakes}
+        total = Decimal("0.00")
+        for item_type_id, quantity in quantities.items():
+            cake = cakes.get(item_type_id)
+            if cake is None:
+                return None
+            unit_price = (
+                cake.regular_price
+                if self.auth_controller.is_owner
+                else cake.promotional_price or cake.regular_price
+            )
+            if unit_price is None:
+                return None
+            total += Decimal(str(unit_price)) * quantity
+        return total.quantize(Decimal("0.01"))
+
+    async def _submit_reservation(
+        self,
+        pickup_spot_id: str,
+        quantities: dict[str, int],
+        payment_method: str,
+        cash_change_for: Decimal | None,
+    ) -> None:
         self.is_creating_reservation = True
         self.catalog_view.reserve_button.disabled = True
         self.catalog_view.owner_reserve_button.disabled = True
         self.page.update()
         try:
             await self._create_selected_reservations(
-                pickup_spot.id, quantities
+                pickup_spot_id,
+                quantities,
+                payment_method,
+                cash_change_for,
             )
         finally:
             self.is_creating_reservation = False
@@ -689,7 +842,11 @@ class DocuraEsperancaApplication:
             self.page.update()
 
     async def _create_selected_reservations(
-        self, pickup_spot_id: str, quantities: dict[str, int]
+        self,
+        pickup_spot_id: str,
+        quantities: dict[str, int],
+        payment_method: str,
+        cash_change_for: Decimal | None,
     ) -> None:
         id_token = self.auth_controller.id_token
         if not id_token:
@@ -699,6 +856,8 @@ class DocuraEsperancaApplication:
                 quantities=quantities,
                 pickup_spot_id=pickup_spot_id,
                 id_token=id_token,
+                payment_method=payment_method,
+                cash_change_for=cash_change_for,
             )
         except (FirebaseRestError, ReservationError, ValueError) as exc:
             self.catalog_controller.quantities = quantities.copy()

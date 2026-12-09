@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 from uuid import UUID
 
 import pytest
@@ -21,8 +22,10 @@ from api import (
     _timestamp,
     _unregister_fcm_token,
     _notification_tokens,
+    _payment_details,
     _validate_item_type,
     _validate_pickup_spot,
+    _validate_cash_change,
     handle_request,
 )
 
@@ -302,6 +305,62 @@ def test_reservation_accepts_multiple_flavors_and_units_as_one_request():
 
     assert len(quantities) == 2
     assert sum(quantities.values()) == 4
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        ({}, ("NAO_INFORMADO", None)),
+        ({"payment_method": "PIX"}, ("PIX", None)),
+        ({"payment_method": "DINHEIRO"}, ("DINHEIRO", None)),
+        (
+            {"payment_method": "DINHEIRO", "cash_change_for": 50},
+            ("DINHEIRO", Decimal("50.00")),
+        ),
+        (
+            {"payment_method": "CARTAO", "cash_change_for": None},
+            ("CARTAO", None),
+        ),
+    ],
+)
+def test_payment_details_accept_supported_methods_and_optional_cash_change(
+    payload, expected
+):
+    assert _payment_details(payload) == expected
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"payment_method": "TRANSFERENCIA"},
+        {"payment_method": ["PIX"]},
+        {"payment_method": "PIX", "cash_change_for": 50},
+        {"payment_method": "DINHEIRO", "cash_change_for": 0},
+        {"payment_method": "DINHEIRO", "cash_change_for": True},
+        {"payment_method": "DINHEIRO", "cash_change_for": 50.001},
+    ],
+)
+def test_payment_details_reject_invalid_method_or_cash_change(payload):
+    with pytest.raises(ApiError):
+        _payment_details(payload)
+
+
+@pytest.mark.parametrize("cash_change_for", [Decimal("50.00"), Decimal("49.99")])
+def test_cash_change_must_exceed_reservation_total(cash_change_for):
+    with pytest.raises(ApiError, match="maior que o total"):
+        _validate_cash_change(
+            "DINHEIRO",
+            cash_change_for,
+            Decimal("50.00"),
+        )
+
+
+def test_cash_change_above_reservation_total_is_valid():
+    _validate_cash_change(
+        "DINHEIRO",
+        Decimal("50.01"),
+        Decimal("50.00"),
+    )
 
 
 def test_stock_batches_cannot_exceed_500_units_before_database_access():
