@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -103,7 +104,13 @@ def test_header_keeps_logo_and_account_actions_in_one_row(width):
     assert isinstance(header.content, ft.Row)
     logo, actions = header.content.controls
     assert isinstance(logo.content, ft.Image)
-    assert logo.content.src == "img/logo_doce_esperanca.png"
+    assert logo.content.src == (
+        Path(__file__).resolve().parents[3]
+        / "src"
+        / "assets"
+        / "img"
+        / "logo_doce_esperanca.png"
+    ).read_bytes()
     assert logo.width == logo.height == 72
     assert logo.border_radius == 36
     assert actions.expand is True
@@ -117,15 +124,20 @@ def test_header_keeps_logo_and_account_actions_in_one_row(width):
         == ft.CrossAxisAlignment.STRETCH
     )
     footer = view.root.content.controls[-1]
-    contacts = footer.content.controls[0]
+    contact_group = footer.content.controls[0]
     assert view.root.content.controls[1].expand is None
     assert footer.bgcolor == "#FAF7F3"
     assert len(footer.content.controls) == 1
-    assert isinstance(contacts, ft.Row)
-    assert len(contacts.controls) == 2
-    assert all(contact.expand is True for contact in contacts.controls)
-    assert contacts.wrap is False
-    whatsapp_card, instagram_card = contacts.controls
+    assert footer.content.horizontal_alignment == ft.CrossAxisAlignment.CENTER
+    assert isinstance(contact_group.content, ft.ResponsiveRow)
+    assert contact_group.max_width == 600
+    assert contact_group.content.spacing == 8
+    assert len(contact_group.content.controls) == 2
+    contacts = contact_group.content.controls
+    assert all(contact.max_width == 300 for contact in contacts)
+    assert all(contact.col == {"xs": 6} for contact in contacts)
+    assert all(contact.expand is None for contact in contacts)
+    whatsapp_card, instagram_card = contacts
     assert whatsapp_card.url == WHATSAPP_URL
     assert instagram_card.url == INSTAGRAM_URL
     assert whatsapp_card.content.controls[0].semantics_label == "WhatsApp"
@@ -146,6 +158,21 @@ def test_header_keeps_logo_and_account_actions_in_one_row(width):
         instagram_card.content.controls[1].controls[1].value
         == "@docuradeesperanca"
     )
+    content = view.root.content.controls[1].content
+    search_section = content.controls[2]
+    search_wrapper = search_section.controls[0]
+    search_controls = search_wrapper.content.controls
+    search_surface = search_controls[0]
+    search_row = search_surface.content
+    assert search_wrapper.max_width == 520
+    assert search_wrapper.col == {"xs": 12, "sm": 10, "md": 7}
+    assert search_section.alignment == ft.MainAxisAlignment.START
+    assert search_surface.bgcolor == "#FAF7F3"
+    assert search_surface.border_radius == 999
+    assert search_row.controls[0] is view.search_field
+    assert view.search_field.expand is True
+    assert view.search_field.border_radius == 999
+    assert search_controls[1].controls == list(view.filter_controls.values())
 
 
 @pytest.mark.asyncio
@@ -335,6 +362,50 @@ def test_reopening_auth_view_after_registration_starts_at_login():
 
     assert controller.is_registration is False
     assert len(dialogs) == 1
+
+
+def test_desktop_auth_content_is_width_limited():
+    view = object.__new__(AuthView)
+    view.close = Mock()
+    view._form = Mock(return_value=ft.Text("form"))
+
+    content = view._desktop_content()
+
+    assert isinstance(content, ft.Container)
+    assert content.width == 440
+    layout = content.content
+    close_row = layout.controls[0]
+    assert close_row.alignment == ft.MainAxisAlignment.END
+    assert len(close_row.controls) == 1
+    assert layout.controls[1].content is view._form.return_value
+
+
+def test_mobile_auth_form_stretches_to_the_screen_width():
+    view = object.__new__(AuthView)
+    view.root = ft.Container()
+    view.page = SimpleNamespace(update=Mock())
+    view.close = Mock()
+    view._form = Mock(return_value=ft.Text("form"))
+
+    view._render_mobile()
+
+    layout = view.root.content.content
+    assert isinstance(layout, ft.Stack)
+    back_button = layout.controls[0].content
+    assert isinstance(back_button, ft.IconButton)
+    centered_form = layout.controls[1]
+    assert centered_form.left == centered_form.top == 0
+    assert centered_form.right == centered_form.bottom == 0
+    form_layout = centered_form.content
+    form_card = form_layout.controls[0]
+    assert form_layout.alignment == ft.MainAxisAlignment.CENTER
+    assert (
+        form_layout.horizontal_alignment
+        == ft.CrossAxisAlignment.STRETCH
+    )
+    assert form_layout.expand is True
+    assert form_card.padding == 16
+    assert form_card.content is view._form.return_value
 
 
 @pytest.mark.asyncio

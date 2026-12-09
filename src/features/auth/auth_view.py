@@ -1,6 +1,6 @@
 import flet as ft
 
-from app_config import ACCENT, BACKGROUND, BORDER, INK, MUTED, SURFACE
+from app_config import BACKGROUND, BORDER, INK, MUTED, SURFACE
 from features.auth.account_button_view import AccountButtonView
 from features.auth.auth_logic import AuthController, FirebaseAuthError
 from features.notifications.notifications_logic import NotificationError
@@ -117,71 +117,71 @@ class AuthView:
         self.dialog = None
 
     def _desktop_content(self) -> ft.Control:
-        return ft.Column(
-            controls=[
-                ft.Row(
-                    controls=[
-                        ft.Container(expand=True),
-                        ft.IconButton(
-                            icon=ft.Icons.CLOSE,
-                            tooltip="Fechar",
-                            on_click=lambda _: self.close(),
-                        ),
-                    ],
-                    spacing=0,
-                ),
-                ft.Container(
-                    content=self._form(),
-                    width=440,
-                    padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-                ),
-            ],
-            tight=True,
-            spacing=0,
-        )
-
-    def _render_mobile(self) -> None:
-        self.root.content = ft.SafeArea(
-            expand=True,
+        return ft.Container(
+            width=440,
             content=ft.Column(
                 controls=[
                     ft.Row(
                         controls=[
                             ft.IconButton(
-                                icon=ft.Icons.ARROW_BACK,
-                                tooltip="Voltar ao catálogo",
+                                icon=ft.Icons.CLOSE,
+                                tooltip="Fechar",
                                 on_click=lambda _: self.close(),
                             ),
-                            ft.Row(
-                                controls=[
-                                    ft.Icon(
-                                        ft.Icons.CAKE_OUTLINED,
-                                        color=ACCENT,
-                                        size=20,
-                                    ),
-                                    ft.Text(
-                                        "Doçura de Esperança",
-                                        size=18,
-                                        weight=ft.FontWeight.BOLD,
-                                        color=INK,
-                                    ),
-                                ],
-                                spacing=8,
-                            ),
-                            ft.Container(width=48),
                         ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        alignment=ft.MainAxisAlignment.END,
+                        spacing=0,
                     ),
                     ft.Container(
                         content=self._form(),
-                        bgcolor=SURFACE,
-                        border=ft.Border.all(1, BORDER),
-                        border_radius=20,
-                        padding=22,
+                        padding=ft.Padding.symmetric(
+                            horizontal=8,
+                            vertical=4,
+                        ),
                     ),
                 ],
-                spacing=24,
-                scroll=ft.ScrollMode.AUTO,
+                tight=True,
+                spacing=0,
+            ),
+        )
+
+    def _render_mobile(self) -> None:
+        self.root.content = ft.SafeArea(
+            expand=True,
+            content=ft.Stack(
+                controls=[
+                    ft.Container(
+                        content=ft.IconButton(
+                            icon=ft.Icons.ARROW_BACK,
+                            tooltip="Voltar ao catálogo",
+                            on_click=lambda _: self.close(),
+                        ),
+                        left=0,
+                        top=0,
+                    ),
+                    ft.Container(
+                        content=ft.Column(
+                            controls=[
+                                ft.Container(
+                                    content=self._form(),
+                                    bgcolor=SURFACE,
+                                    border=ft.Border.all(1, BORDER),
+                                    border_radius=20,
+                                    padding=16,
+                                ),
+                            ],
+                            alignment=ft.MainAxisAlignment.CENTER,
+                            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                            scroll=ft.ScrollMode.AUTO,
+                            expand=True,
+                        ),
+                        left=0,
+                        top=0,
+                        right=0,
+                        bottom=0,
+                        padding=ft.Padding.only(top=48),
+                    ),
+                ],
                 expand=True,
             ),
         )

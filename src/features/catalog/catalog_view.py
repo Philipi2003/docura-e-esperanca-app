@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import flet as ft
 
 from adaptive_form import build_adaptive_form_surface
@@ -195,9 +197,10 @@ class CatalogView:
             hint_text="Busque seu sabor favorito",
             prefix_icon=ft.Icons.SEARCH,
             border=ft.NoInputBorder(),
-            bgcolor=SURFACE,
-            border_radius=14,
+            bgcolor=ft.Colors.TRANSPARENT,
+            border_radius=999,
             content_padding=ft.Padding.symmetric(horizontal=14, vertical=14),
+            expand=True,
             on_change=self._search_changed,
         )
         self.root = self._build_root()
@@ -220,6 +223,18 @@ class CatalogView:
             self.page.update()
 
     def _build_root(self) -> ft.Control:
+        logo_path = (
+            Path(__file__).resolve().parents[2]
+            / "assets"
+            / "img"
+            / "logo_doce_esperanca.png"
+        )
+        logo_source: str | bytes = (
+            logo_path.read_bytes()
+            if logo_path.is_file()
+            else "img/logo_doce_esperanca.png"
+        )
+
         for label in ("Todos", "Disponíveis", "Esgotados"):
             self.filter_controls[label] = ft.Container(
                 content=ft.Text(label, size=13, weight=ft.FontWeight.W_500),
@@ -235,7 +250,7 @@ class CatalogView:
                 controls=[
                     ft.Container(
                         content=ft.Image(
-                            src="img/logo_doce_esperanca.png",
+                            src=logo_source,
                             width=72,
                             height=72,
                             fit=ft.BoxFit.CONTAIN,
@@ -418,17 +433,42 @@ class CatalogView:
             spacing=12,
         )
 
+        search_and_filters = ft.ResponsiveRow(
+            controls=[
+                ft.Container(
+                    col={"xs": 12, "sm": 10, "md": 7},
+                    max_width=520,
+                    content=ft.Column(
+                        controls=[
+                            ft.Container(
+                                content=ft.Row(
+                                    controls=[self.search_field],
+                                    spacing=0,
+                                ),
+                                bgcolor=SURFACE,
+                                border_radius=999,
+                                clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                            ),
+                            ft.Row(
+                                controls=list(self.filter_controls.values()),
+                                spacing=8,
+                                scroll=ft.ScrollMode.AUTO,
+                            ),
+                        ],
+                        spacing=12,
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                    ),
+                ),
+            ],
+            alignment=ft.MainAxisAlignment.START,
+        )
+
         content = ft.Container(
             content=ft.Column(
                 controls=[
                     hero,
                     catalog_heading,
-                    self.search_field,
-                    ft.Row(
-                        controls=list(self.filter_controls.values()),
-                        spacing=8,
-                        scroll=ft.ScrollMode.AUTO,
-                    ),
+                    search_and_filters,
                     self.results_label,
                     self.catalog_grid,
                 ],
@@ -558,7 +598,6 @@ class CatalogView:
                         ),
                     ],
                     spacing=2,
-                    expand=True,
                 ),
                 ft.Icon(ft.Icons.ARROW_DROP_DOWN, color=MUTED),
             ],
@@ -1176,11 +1215,12 @@ class CatalogView:
                     spacing=7,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-                expand=True,
                 padding=ft.Padding.symmetric(horizontal=9, vertical=8),
                 bgcolor=SURFACE,
                 border=ft.Border.all(1, BORDER),
                 border_radius=20,
+                max_width=300,
+                col={"xs": 6},
                 url=url,
                 tooltip=title,
             )
@@ -1188,27 +1228,29 @@ class CatalogView:
         return ft.Container(
             content=ft.Column(
                 controls=[
-                    ft.Row(
-                        controls=[
-                            contact_card(
-                                whatsapp_icon(28),
-                                "Entre em contato",
-                                "+55 21 99516-3201",
-                                WHATSAPP_URL,
-                            ),
-                            contact_card(
-                                instagram_icon(28),
-                                "Acompanhe nossas novidades",
-                                "@docuradeesperanca",
-                                INSTAGRAM_URL,
-                            ),
-                        ],
-                        spacing=8,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ft.Container(
+                        content=ft.ResponsiveRow(
+                            controls=[
+                                contact_card(
+                                    whatsapp_icon(28),
+                                    "Entre em contato",
+                                    "+55 21 99516-3201",
+                                    WHATSAPP_URL,
+                                ),
+                                contact_card(
+                                    instagram_icon(28),
+                                    "Acompanhe nossas novidades",
+                                    "@docuradeesperanca",
+                                    INSTAGRAM_URL,
+                                ),
+                            ],
+                            spacing=8,
+                        ),
+                        max_width=600,
                     ),
                 ],
                 spacing=5,
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             ),
             bgcolor=SURFACE,
             border=ft.Border.only(top=ft.BorderSide(1, BORDER)),

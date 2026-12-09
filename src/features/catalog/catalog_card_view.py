@@ -152,52 +152,53 @@ class CatalogCardView:
                 )
             )
 
+        card_controls = [
+            ft.Container(
+                content=ft.Stack(controls=overlays),
+                height=158,
+                bgcolor=cake.color,
+                border_radius=16,
+                clip_behavior=ft.ClipBehavior.HARD_EDGE,
+            ),
+            ft.Column(
+                controls=[
+                    ft.Text(
+                        cake.name,
+                        size=18,
+                        weight=ft.FontWeight.W_600,
+                        color=INK,
+                    ),
+                    ft.Text(
+                        cake.description,
+                        size=13,
+                        color=MUTED,
+                        max_lines=2,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    ),
+                    *(
+                        [self._price()]
+                        if cake.regular_price is not None
+                        else []
+                    ),
+                ],
+                spacing=6,
+            ),
+        ]
+        card_controls.append(footer)
+
         return ft.Container(
             col={"xs": 12, "sm": 6, "md": 4, "lg": 3},
             content=ft.Container(
                 content=ft.Column(
-                    controls=[
-                        ft.Container(
-                            content=ft.Stack(controls=overlays),
-                            height=158,
-                            bgcolor=cake.color,
-                            border_radius=16,
-                            clip_behavior=ft.ClipBehavior.HARD_EDGE,
-                        ),
-                        ft.Column(
-                            controls=[
-                                ft.Text(
-                                    cake.name,
-                                    size=18,
-                                    weight=ft.FontWeight.W_600,
-                                    color=INK,
-                                ),
-                                ft.Text(
-                                    cake.description,
-                                    size=13,
-                                    color=MUTED,
-                                    max_lines=2,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
-                                ),
-                                *(
-                                    [self._price()]
-                                    if cake.regular_price is not None
-                                    else []
-                                ),
-                            ],
-                            spacing=6,
-                        ),
-                        ft.Container(expand=True),
-                        footer,
-                    ],
+                    controls=card_controls,
                     spacing=14,
-                    expand=True,
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 ),
                 bgcolor=SURFACE,
                 border=ft.Border.all(1, BORDER),
                 border_radius=20,
                 padding=14,
-                height=440 if self.is_owner else 366,
+                min_height=440 if self.is_owner else 366,
                 shadow=ft.BoxShadow(
                     blur_radius=18,
                     color="#12000000",

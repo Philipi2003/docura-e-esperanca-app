@@ -77,6 +77,62 @@ def test_contact_button_only_appears_for_out_of_stock_products():
     )
 
 
+def test_owner_card_can_grow_to_show_reserved_stock_actions():
+    card = CatalogCardView(
+        Cake(
+            "prestigio",
+            "Prestígio",
+            "Nosso bolo de pote de prestígio",
+            0,
+            "#F0E2D6",
+            regular_price=12,
+            reserved_stock=2,
+        ),
+        quantity=0,
+        is_owner=True,
+        on_quantity_change=lambda _: None,
+        on_remove_stock=AsyncMock(),
+    ).build()
+
+    card_surface = card.content
+    card_column = card_surface.content
+    footer = card_column.controls[-1]
+    stock_details = footer.controls[1]
+
+    assert card_surface.height is None
+    assert card_surface.min_height == 440
+    assert card_column.alignment == ft.MainAxisAlignment.SPACE_BETWEEN
+    assert "cancele uma reserva" in stock_details.value
+    assert isinstance(footer.controls[2].content, ft.OutlinedButton)
+
+
+def test_customer_card_can_grow_with_photo_and_long_description():
+    card = CatalogCardView(
+        Cake(
+            "ninho-morango",
+            "Ninho com Morango",
+            "Nosso bolo de pote junta a cremosidade do leite em pó "
+            "com o recheio fresco de morango.",
+            1,
+            "#F0E2D6",
+            image_url="https://example.com/ninho-morango.jpg",
+        ),
+        quantity=0,
+        is_owner=False,
+        on_quantity_change=lambda _: None,
+    ).build()
+
+    card_surface = card.content
+    card_column = card_surface.content
+    image = card_column.controls[0]
+
+    assert card_surface.height is None
+    assert card_surface.min_height == 366
+    assert card_column.alignment == ft.MainAxisAlignment.SPACE_BETWEEN
+    assert image.height == 158
+    assert len(card_column.controls) == 3
+
+
 def test_whatsapp_link_encodes_accents_spaces_and_reserved_characters():
     assert whatsapp_link("Olá! Limão & bolo [2]") == (
         "https://wa.me/5521995163201?"
