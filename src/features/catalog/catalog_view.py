@@ -481,12 +481,7 @@ class CatalogView:
                 controls=[
                     hero,
                     catalog_heading,
-                    self.search_field,
-                    ft.Row(
-                        controls=list(self.filter_controls.values()),
-                        spacing=8,
-                        scroll=ft.ScrollMode.AUTO,
-                    ),
+                    search_and_filters,
                     self.category_filter,
                     self.results_label,
                     self.catalog_grid,
