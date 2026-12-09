@@ -83,13 +83,10 @@ flowchart TD
     Y --> AA([Catalogo pronto])
     Z --> AA
 ```
-## 3. Autenticacao
+## 3. Autenticacao (Google Sign-In desativado na interface)
 ```mermaid
 flowchart TD
-    A([Usuario abre login]) --> B{Modo escolhido}
-
-    B -->|Email e senha| C{Cadastrar ou entrar?}
-    B -->|Google| D[Carregar ponte JavaScript]
+    A([Usuario abre login]) --> C{Cadastrar ou entrar?}
 
     C -->|Cadastrar| E[Validar nome, email e senha]
     C -->|Entrar| F[Enviar email e senha ao Firebase]
@@ -104,15 +101,6 @@ flowchart TD
     H -->|Nao| L[Exibir credencial invalida]
     H -->|Sim| K
 
-    D --> M{Login Google disponivel no navegador?}
-    M -->|Nao| N[Informar que exige build WebAssembly]
-    M -->|Sim| O[Abrir popup do Google]
-    O --> P{Popup concluido?}
-
-    P -->|Cancelado, bloqueado ou dominio invalido| Q[Exibir erro do Google]
-    P -->|Sucesso| R[Obter idToken, refreshToken, uid e email]
-    R --> K
-
     K --> S[POST /api/v1/profile]
     S --> T[Cloud Function verifica token]
     T --> U[Upsert do perfil no Supabase]
@@ -125,8 +113,6 @@ flowchart TD
 
     J --> AB([Permanece fora da sessao])
     L --> AB
-    N --> AB
-    Q --> AB
 ```
 ## 4. Logout
 ```mermaid

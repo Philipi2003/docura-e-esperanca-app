@@ -131,8 +131,6 @@ class DocuraEsperancaApplication:
         self.root = ft.Stack(controls=root_controls, expand=True)
         page.add(self.root)
         page.run_task(self.initialize)
-        if page.pyodide:
-            page.run_task(self.prepare_google_auth)
 
     async def initialize(self) -> None:
         restored_session = False
@@ -355,17 +353,12 @@ class DocuraEsperancaApplication:
                 f"Não foi possível carregar os locais de retirada: {exc}"
             )
 
-    async def prepare_google_auth(self) -> None:
-        try:
-            await self.auth_controller.google_auth_client.prepare()
-        except Exception as exc:
-            self.show_message(f"Não foi possível preparar o login com Google: {exc}")
-
     async def create_item_type(
         self,
         *,
         name: str,
         description: str,
+        category: str,
         regular_price: str,
         promotional_price: str,
         is_custom_order_only: bool,
@@ -384,6 +377,7 @@ class DocuraEsperancaApplication:
         return await self.catalog_controller.create_item_type(
             name=name,
             description=description,
+            category=category,
             regular_price=regular_price,
             promotional_price=promotional_price,
             is_custom_order_only=is_custom_order_only,
@@ -401,6 +395,7 @@ class DocuraEsperancaApplication:
         item_type_id: str,
         name: str,
         description: str,
+        category: str,
         regular_price: str,
         promotional_price: str,
         is_custom_order_only: bool,
@@ -420,6 +415,7 @@ class DocuraEsperancaApplication:
             item_type_id=item_type_id,
             name=name,
             description=description,
+            category=category,
             regular_price=regular_price,
             promotional_price=promotional_price,
             is_custom_order_only=is_custom_order_only,

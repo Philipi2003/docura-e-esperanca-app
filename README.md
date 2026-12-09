@@ -47,7 +47,7 @@ Windows / PowerShell:
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install "flet[test]>=1.1.2" "flet-cli>=1.1.2" "flet-web>=1.1.2" "tzdata>=2024.2"
-.\.venv\Scripts\flet.exe debug web
+.\.venv\Scripts\flet.exe debug web --include .env --include assets -d edge -- --web-port 5000
 ```
 
 O controle FCM é uma extensão Flutter compilada com o cliente Web do Flet.
@@ -96,7 +96,7 @@ O segredo de banco é configurado separadamente:
 firebase functions:secrets:set SUPABASE_DB_URL
 ```
 
-Para Google Sign-In, habilite Google no Firebase Authentication e autorize os domínios usados no ambiente.
+O login com Google está temporariamente oculto na interface porque ainda não foi validado/configurado no Firebase. Use e-mail e senha; não reative o botão antes de habilitar o provedor no Firebase Authentication e validar os domínios autorizados.
 
 ## Banco de dados
 
@@ -110,6 +110,12 @@ Para registrar a forma de pagamento nas reservas existentes, execute
 `context/migration_supabase_reservation_payment.sql` no SQL Editor do Supabase
 antes de publicar a nova versão da Function. Reservas antigas ficam marcadas
 como “Não informada”.
+
+Para adicionar categorias aos sabores e preservar a categoria nos itens de
+reservas existentes, execute
+`context/migration_supabase_item_categories.sql` no SQL Editor do Supabase
+antes de publicar a nova versão da Function. Sabores atuais recebem a
+categoria “Outros”.
 
 Regras importantes:
 

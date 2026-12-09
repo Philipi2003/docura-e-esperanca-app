@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS public.fcm_tokens (
 CREATE TABLE IF NOT EXISTS public.item_types (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name text NOT NULL,
+    category text NOT NULL DEFAULT 'Outros',
     description text,
     image_url text,
     regular_price numeric(10, 2) NOT NULL CHECK (regular_price > 0),
@@ -103,6 +104,7 @@ CREATE TABLE IF NOT EXISTS public.reservation_items (
         REFERENCES public.items (id) ON DELETE RESTRICT,
     item_type_id_snapshot uuid NOT NULL,
     item_type_name_snapshot text NOT NULL,
+    category_snapshot text NOT NULL DEFAULT 'Outros',
     unit_price_snapshot numeric(10, 2) NOT NULL
         CHECK (unit_price_snapshot > 0),
     CONSTRAINT reservation_items_pkey

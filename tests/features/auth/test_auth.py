@@ -74,6 +74,28 @@ async def test_google_logout_signs_out_from_firebase_bridge():
     controller.google_auth_client.sign_out.assert_awaited_once()
 
 
+@pytest.mark.parametrize("registration", [False, True])
+def test_auth_form_does_not_offer_google_login(registration):
+    view = object.__new__(AuthView)
+    view.controller = AuthController()
+    if registration:
+        view.controller.show_registration()
+
+    form = view._form()
+
+    assert not any(
+        isinstance(control, ft.OutlinedButton) for control in form.controls
+    )
+    assert not any(
+        isinstance(control, ft.Row)
+        and any(
+            isinstance(child, ft.Text) and child.value == "ou"
+            for child in control.controls
+        )
+        for control in form.controls
+    )
+
+
 @pytest.mark.parametrize("width", [320, 390, 430, 768, 1440])
 def test_header_keeps_logo_and_account_actions_in_one_row(width):
     page = SimpleNamespace(
@@ -104,13 +126,12 @@ def test_header_keeps_logo_and_account_actions_in_one_row(width):
     assert isinstance(header.content, ft.Row)
     logo, actions = header.content.controls
     assert isinstance(logo.content, ft.Image)
-    assert logo.content.src == (
+    expected_logo = (
         Path(__file__).resolve().parents[3]
         / "src"
-        / "assets"
-        / "img"
         / "logo_doce_esperanca.png"
     ).read_bytes()
+    assert logo.content.src == expected_logo
     assert logo.width == logo.height == 72
     assert logo.border_radius == 36
     assert actions.expand is True

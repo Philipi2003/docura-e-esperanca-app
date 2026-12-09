@@ -52,7 +52,7 @@ Aliases `MAPHI_*` permanecem temporariamente como fallback para configurações 
 - Abaixo de 768 px, formulários e seleção de local usam comportamentos adaptados para tela.
 - Em telas maiores, o app mantém diálogos e layouts adequados ao desktop.
 - O cabeçalho do catálogo usa uma linha horizontal com a logo à esquerda e as ações à direita, inclusive em celulares.
-- A logo é exibida em um selo circular de 72 px, com `BoxFit.CONTAIN` e recorte arredondado. O arquivo original é `assets/img/logo_doce_esperanca.png`; para o Flet, usa-se a cópia idêntica em `src/assets/img/logo_doce_esperanca.png`, referenciada como `img/logo_doce_esperanca.png`.
+- A logo é exibida em um selo circular de 72 px, com `BoxFit.CONTAIN` e recorte arredondado. O cabeçalho envia os bytes de `src/logo_doce_esperanca.png` no controle Flet, porque `flet debug web` devolve a página HTML para a URL `img/logo_doce_esperanca.png`, em vez do arquivo. A cópia em `src/assets/img/logo_doce_esperanca.png` permanece para o site construído.
 - O cabeçalho foi conferido em 320, 390, 430, 768, 1024 e 1440 px, sem rolagem horizontal.
 
 ## Identidade visual atual

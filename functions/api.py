@@ -42,6 +42,7 @@ ITEM_STATUSES = {
 RESERVATION_STATUSES = {"ATIVA", "CONCLUIDA", "CANCELADA"}
 ITEM_TYPE_FIELDS = {
     "name",
+    "category",
     "description",
     "image_url",
     "regular_price",
@@ -343,7 +344,7 @@ def _sync_firebase_storage_role(profile: dict[str, Any]) -> None:
 def _public_catalog(connection: psycopg.Connection) -> list[dict[str, Any]]:
     rows = connection.execute(
         """
-        SELECT t.id, t.name, t.description, t.image_url,
+        SELECT t.id, t.name, t.category, t.description, t.image_url,
                t.regular_price, t.promotional_price,
                t.is_custom_order_only, t.is_active,
                COUNT(i.id) FILTER (WHERE i.status = 'DISPONIVEL') AS stock
@@ -413,6 +414,7 @@ def _reservation_rows(
                            'item_id', ri.item_id,
                            'item_type_id', ri.item_type_id_snapshot,
                            'item_type_name', ri.item_type_name_snapshot,
+                           'category', ri.category_snapshot,
                            'unit_price', ri.unit_price_snapshot
                        ) ORDER BY ri.item_id
                    ) FILTER (WHERE ri.item_id IS NOT NULL),
@@ -567,7 +569,7 @@ def _create_reservation(
     for item_type_id, quantity in sorted(quantities.items(), key=lambda entry: str(entry[0])):
         item_type = connection.execute(
             """
-            SELECT id, name, is_active, is_custom_order_only,
+            SELECT id, name, category, is_active, is_custom_order_only,
                    regular_price, promotional_price
             FROM public.item_types
             WHERE id = %s
@@ -620,6 +622,7 @@ def _create_reservation(
                 "id": item_id,
                 "item_type_id": item_type["id"],
                 "item_type_name": item_type["name"],
+                "category": item_type["category"],
                 "unit_price": unit_price,
             }
             for item_id in item_ids
@@ -661,9 +664,10 @@ def _create_reservation(
             INSERT INTO public.reservation_items
                 (
                     reservation_id, item_id, item_type_id_snapshot,
-                    item_type_name_snapshot, unit_price_snapshot
+                    item_type_name_snapshot, category_snapshot,
+                    unit_price_snapshot
                 )
-            VALUES (%s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s)
             """,
             [
                 (
@@ -671,6 +675,7 @@ def _create_reservation(
                     item["id"],
                     item["item_type_id"],
                     item["item_type_name"],
+                    item["category"],
                     item["unit_price"],
                 )
                 for item in reserved_items
@@ -766,6 +771,10 @@ def _validate_item_type(payload: dict[str, Any], partial: bool) -> dict[str, Any
                 result[field] = _required_text(payload[field], field, 160)
             else:
                 result[field] = _optional_text(payload[field], field)
+    if "category" in payload:
+        result["category"] = _required_text(payload["category"], "category", 80)
+    elif not partial:
+        result["category"] = "Outros"
     if "regular_price" in payload:
         result["regular_price"] = _price(payload["regular_price"], "regular_price")
     elif not partial:
@@ -854,11 +863,11 @@ def _create_item_type(
         """
         INSERT INTO public.item_types
             (
-                name, description, image_url, regular_price,
+                name, category, description, image_url, regular_price,
                 promotional_price, is_custom_order_only, is_active
             )
         VALUES (
-            %(name)s, %(description)s, %(image_url)s, %(regular_price)s,
+            %(name)s, %(category)s, %(description)s, %(image_url)s, %(regular_price)s,
             %(promotional_price)s, %(is_custom_order_only)s, %(is_active)s
         )
         RETURNING *
@@ -1139,7 +1148,7 @@ def _update_pickup_spot(
 def _list_item_types(connection: psycopg.Connection) -> list[dict[str, Any]]:
     rows = connection.execute(
         """
-        SELECT t.id, t.name, t.description, t.image_url, t.regular_price,
+        SELECT t.id, t.name, t.category, t.description, t.image_url, t.regular_price,
                t.promotional_price, t.is_custom_order_only, t.is_active,
                t.created_at,
                COUNT(i.id) FILTER (WHERE i.status = 'DISPONIVEL') AS stock,

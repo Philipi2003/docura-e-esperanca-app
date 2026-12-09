@@ -13,7 +13,7 @@ O projeto atual é uma PWA construída em Python com Flet. Não é um backend Py
 - Pode consultar catálogo e locais públicos.
 - Precisa autenticar para criar reservas e acessar seu perfil.
 - Pode visualizar e cancelar suas reservas.
-- Pode usar e-mail/senha ou Google Sign-In.
+- Usa e-mail/senha; Google Sign-In está temporariamente oculto até a validação do provedor e dos domínios no Firebase.
 
 ### Dono
 

@@ -122,6 +122,7 @@ sequenceDiagram
     end
 ```
 ## 3. Login com Google
+> Fluxo preservado como referencia; o login esta desativado na interface ate a validacao do provedor Firebase e dos dominios autorizados.
 ```mermaid
 sequenceDiagram
     actor Usuario

@@ -34,6 +34,7 @@ org = "com.docuraesperanca"
 product = "docura-de-esperanca"
 company = "Doçura de Esperança"
 copyright = "Copyright (C) 2026 Doçura de Esperança"
+icon_background = "#F1E2D7"
 
 # src/assets/icon.png is the icon for every platform. Keep it transparent and
 # filling the whole canvas: web, Windows and Linux show it as-is, and Flet
@@ -44,3 +45,7 @@ copyright = "Copyright (C) 2026 Doçura de Esperança"
 
 [tool.flet.app]
 path = "src"
+
+[tool.flet.splash]
+color = "#F1E2D7"
+dark_color = "#F1E2D7"

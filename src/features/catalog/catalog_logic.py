@@ -34,6 +34,7 @@ class Cake:
     promotional_price: float | None = None
     is_active: bool = True
     reserved_stock: int = 0
+    category: str = "Outros"
 
 
 class CatalogController:
@@ -41,6 +42,7 @@ class CatalogController:
         self.cakes = list(cakes or [])
         self.quantities = {cake.id: 0 for cake in self.cakes}
         self.active_filter = "Todos"
+        self.active_category: str | None = None
         self.search_query = ""
         self.api_client = DocuraApiClient()
         self.storage_client = FirebaseStorageClient()
@@ -72,6 +74,7 @@ class CatalogController:
                 stock=int(row.get("stock") or 0),
                 color=colors[len(cakes) % len(colors)],
                 image_url=str(row.get("image_url") or ""),
+                category=str(row.get("category") or "Outros"),
                 is_custom_order_only=bool(row.get("is_custom_order_only")),
                 regular_price=(
                     float(row["regular_price"])
@@ -127,10 +130,17 @@ class CatalogController:
                 or (self.active_filter == "Esgotados" and cake.stock == 0)
             )
             and query in cake.name.casefold()
+            and (
+                self.active_category is None
+                or cake.category == self.active_category
+            )
         ]
 
     def set_filter(self, value: str) -> None:
         self.active_filter = value
+
+    def set_category_filter(self, value: str | None) -> None:
+        self.active_category = value or None
 
     def set_search_query(self, value: str) -> None:
         self.search_query = value.strip()
@@ -214,6 +224,7 @@ class CatalogController:
         *,
         name: str,
         description: str,
+        category: str,
         regular_price: str,
         promotional_price: str,
         is_custom_order_only: bool,
@@ -227,6 +238,9 @@ class CatalogController:
         normalized_name = name.strip()
         if not normalized_name:
             raise ValueError("Informe o nome do sabor.")
+        normalized_category = category.strip()
+        if not normalized_category:
+            raise ValueError("Selecione ou informe uma categoria.")
         if not id_token:
             raise ValueError("É necessário entrar com uma conta de dono.")
         if not user_id:
@@ -254,6 +268,7 @@ class CatalogController:
             self._api_item_type_fields(
                 normalized_name=normalized_name,
                 description=description,
+                category=normalized_category,
                 image_url=image_url,
                 regular_amount=regular_amount,
                 promotional_amount=promotional_amount,
@@ -269,6 +284,7 @@ class CatalogController:
             id=item_type_id,
             name=normalized_name,
             description=description.strip(),
+            category=normalized_category,
             stock=0,
             color=colors[len(self.cakes) % len(colors)],
             image_url=image_url,
@@ -291,6 +307,7 @@ class CatalogController:
         item_type_id: str,
         name: str,
         description: str,
+        category: str,
         regular_price: str,
         promotional_price: str,
         is_custom_order_only: bool,
@@ -312,6 +329,9 @@ class CatalogController:
         normalized_name = name.strip()
         if not normalized_name:
             raise ValueError("Informe o nome do sabor.")
+        normalized_category = category.strip()
+        if not normalized_category:
+            raise ValueError("Selecione ou informe uma categoria.")
         regular_amount = self._parse_price(regular_price, "Informe o preço normal.")
         promotional_amount = (
             self._parse_price(promotional_price, "Informe um preço promocional válido.")
@@ -334,6 +354,7 @@ class CatalogController:
             self._api_item_type_fields(
                 normalized_name=normalized_name,
                 description=description,
+                category=normalized_category,
                 image_url=image_url,
                 regular_amount=regular_amount,
                 promotional_amount=promotional_amount,
@@ -347,6 +368,7 @@ class CatalogController:
             id=item_type_id,
             name=normalized_name,
             description=description.strip(),
+            category=normalized_category,
             stock=existing.stock,
             color=existing.color,
             image_url=image_url,
@@ -431,6 +453,7 @@ class CatalogController:
         *,
         normalized_name: str,
         description: str,
+        category: str,
         image_url: str,
         regular_amount: Decimal,
         promotional_amount: Decimal | None,
@@ -439,6 +462,7 @@ class CatalogController:
     ) -> dict[str, object]:
         return {
             "name": normalized_name,
+            "category": category,
             "description": description.strip() or None,
             "image_url": image_url or None,
             "regular_price": float(regular_amount),
